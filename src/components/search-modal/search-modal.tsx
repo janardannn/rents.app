@@ -22,7 +22,7 @@ interface SearchModalProps {
 const SearchModal = ({ onApplyFilters }: SearchModalProps) => {
     const [isOpen, setIsOpen] = useState(false);
 
-    const [displayText, setDisplayText] = useState("Discover best properties near you matching your checklist");
+    const [displayText, setDisplayText] = useState("Search by location, property type, budget...");
     const [applied, setApplied] = useState(false);
 
     const { register, handleSubmit, control, watch, reset, setValue } = useForm<SearchModalType>({
@@ -53,7 +53,7 @@ const SearchModal = ({ onApplyFilters }: SearchModalProps) => {
             .filter((key) => data.ownerType[key])
             .join(", ");
         setDisplayText(
-            `${types} in ${data.location}${owners ? ` · ${owners}` : ""} · ₹${data.budget[0]} - ₹${data.budget[1]}`
+            `${types} in ${data.location}${owners ? ` · ${owners}` : ""} · ₹${data.budget[0].toLocaleString("en-IN")} - ₹${data.budget[1].toLocaleString("en-IN")}`
         );
         setIsOpen(false);
         onApplyFilters?.(data);
@@ -75,115 +75,147 @@ const SearchModal = ({ onApplyFilters }: SearchModalProps) => {
                 className="relative z-50"
             >
                 <div
-                    className="fixed inset-0 bg-black/30 backdrop-blur-sm"
+                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
                     aria-hidden="true"
                 />
                 <div className="fixed inset-0 flex w-screen items-center justify-center p-4">
-                    <Dialog.Panel className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+                    <Dialog.Panel className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-100">
                         <form onSubmit={handleSubmit(onSubmit)}>
-                            <Dialog.Title className="text-2xl font-bold text-gray-900">
-                                Filters
-                            </Dialog.Title>
-                            <div className="mt-6 space-y-6">
+                            <div className="flex items-center justify-between mb-6">
+                                <Dialog.Title className="text-xl font-semibold text-slate-900">
+                                    Find your place
+                                </Dialog.Title>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsOpen(false)}
+                                    className="text-slate-400 hover:text-slate-600 transition-colors p-1 rounded-lg hover:bg-slate-50"
+                                >
+                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div className="space-y-6">
+                                {/* Location */}
                                 <div>
-                                    <h3 className="font-semibold text-gray-800">Location</h3>
-                                    <div className="mt-2">
-                                        <SearchBox
-                                            accessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN as string}
-                                            onRetrieve={(result) => {
-                                                const selectedFeature = result.features[0];
-                                                setValue("location", selectedFeature.properties.full_address);
-                                                setValue("placeDetails", {
-                                                    name: selectedFeature.properties.name,
-                                                    address: selectedFeature.properties.full_address,
-                                                    coords: {
-                                                        lng: selectedFeature.geometry.coordinates[0],
-                                                        lat: selectedFeature.geometry.coordinates[1],
-                                                    }
-                                                });
-                                            }}
-                                            options={{
-                                                language: "en",
-                                                country: "IN",
-                                            }}
-                                        />
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">Location</label>
+                                    <SearchBox
+                                        accessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN as string}
+                                        onRetrieve={(result) => {
+                                            const selectedFeature = result.features[0];
+                                            setValue("location", selectedFeature.properties.full_address);
+                                            setValue("placeDetails", {
+                                                name: selectedFeature.properties.name,
+                                                address: selectedFeature.properties.full_address,
+                                                coords: {
+                                                    lng: selectedFeature.geometry.coordinates[0],
+                                                    lat: selectedFeature.geometry.coordinates[1],
+                                                }
+                                            });
+                                        }}
+                                        options={{
+                                            language: "en",
+                                            country: "IN",
+                                        }}
+                                    />
+                                </div>
+
+                                {/* Property Type */}
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">Property Type</label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {[
+                                            { key: "propertyType.pg" as const, label: "PG" },
+                                            { key: "propertyType.flat" as const, label: "Flat" },
+                                            { key: "propertyType.shared" as const, label: "Shared Room" },
+                                        ].map((item) => (
+                                            <label
+                                                key={item.key}
+                                                className="relative flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-300 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-light"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    {...register(item.key)}
+                                                    className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
+                                                />
+                                                <span className="text-sm text-slate-700">{item.label}</span>
+                                            </label>
+                                        ))}
                                     </div>
                                 </div>
 
+                                {/* Owner Type */}
                                 <div>
-                                    <h3 className="font-semibold text-gray-800">Property Type</h3>
-                                    <div className="mt-2 flex flex-wrap gap-4">
-                                        <label className="flex items-center space-x-2">
-                                            <input type="checkbox" {...register("propertyType.pg")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                                            <span>PG</span>
-                                        </label>
-                                        <label className="flex items-center space-x-2">
-                                            <input type="checkbox" {...register("propertyType.flat")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                                            <span>Flat</span>
-                                        </label>
-                                        <label className="flex items-center space-x-2">
-                                            <input type="checkbox" {...register("propertyType.shared")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                                            <span>Shared Room</span>
-                                        </label>
+                                    <label className="block text-sm font-medium text-slate-700 mb-2">Posted By</label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {[
+                                            { key: "ownerType.owner" as const, label: "Owner" },
+                                            { key: "ownerType.broker" as const, label: "Broker" },
+                                        ].map((item) => (
+                                            <label
+                                                key={item.key}
+                                                className="relative flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-300 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-light"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    {...register(item.key)}
+                                                    className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary"
+                                                />
+                                                <span className="text-sm text-slate-700">{item.label}</span>
+                                            </label>
+                                        ))}
                                     </div>
                                 </div>
+
+                                {/* Budget */}
                                 <div>
-                                    <h3 className="font-semibold text-gray-800">Owner Type</h3>
-                                    <div className="mt-2 flex flex-wrap gap-4">
-                                        <label className="flex items-center space-x-2">
-                                            <input type="checkbox" {...register("ownerType.owner")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                                            <span>Owner</span>
-                                        </label>
-                                        <label className="flex items-center space-x-2">
-                                            <input type="checkbox" {...register("ownerType.broker")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                                            <span>Broker</span>
-                                        </label>
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="flex justify-between items-center">
-                                        <h3 className="font-semibold text-gray-800">Budget Range</h3>
-                                        <span className="text-lg font-medium text-gray-900">
-                                            ₹{budgetValues[0]} - ₹{budgetValues[1]}
+                                    <div className="flex justify-between items-center mb-2">
+                                        <label className="text-sm font-medium text-slate-700">Budget Range</label>
+                                        <span className="text-sm font-semibold text-slate-900">
+                                            ₹{budgetValues[0].toLocaleString("en-IN")} — ₹{budgetValues[1].toLocaleString("en-IN")}
                                         </span>
                                     </div>
-                                    <div className="mt-2">
-                                        <Controller
-                                            name="budget"
-                                            control={control}
-                                            render={({ field }) => (
-                                                <Slider.Root
-                                                    className="relative flex items-center select-none touch-none w-full h-5"
-                                                    value={field.value}
-                                                    onValueChange={field.onChange}
-                                                    min={1000}
-                                                    max={100000}
-                                                    step={500}
-                                                >
-                                                    <Slider.Track className="bg-gray-400 relative grow rounded-full h-[3px]">
-                                                        <Slider.Range className="absolute bg-[#f75c5f] rounded-full h-full" />
-                                                    </Slider.Track>
-                                                    <Slider.Thumb className="border block w-5 h-5 bg-white shadow-md rounded-full hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f75c5f]" />
-                                                    <Slider.Thumb className="border block w-5 h-5 bg-white shadow-md rounded-full hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f75c5f]" />
-                                                </Slider.Root>
-                                            )}
-                                        />
+                                    <Controller
+                                        name="budget"
+                                        control={control}
+                                        render={({ field }) => (
+                                            <Slider.Root
+                                                className="relative flex items-center select-none touch-none w-full h-5"
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                                min={1000}
+                                                max={100000}
+                                                step={500}
+                                            >
+                                                <Slider.Track className="bg-slate-200 relative grow rounded-full h-[3px]">
+                                                    <Slider.Range className="absolute bg-primary rounded-full h-full" />
+                                                </Slider.Track>
+                                                <Slider.Thumb className="block w-5 h-5 bg-white border border-slate-200 shadow-md rounded-full hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary cursor-grab active:cursor-grabbing" />
+                                                <Slider.Thumb className="block w-5 h-5 bg-white border border-slate-200 shadow-md rounded-full hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary cursor-grab active:cursor-grabbing" />
+                                            </Slider.Root>
+                                        )}
+                                    />
+                                    <div className="flex justify-between mt-1 text-xs text-slate-400">
+                                        <span>₹1,000</span>
+                                        <span>₹1,00,000</span>
                                     </div>
                                 </div>
                             </div>
-                            <div className="mt-8 flex justify-end space-x-4">
+
+                            <div className="mt-8 flex gap-3">
                                 <button
                                     type="button"
                                     onClick={handleClear}
-                                    className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                                    className="flex-1 px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors border border-slate-200"
                                 >
-                                    Clear all
+                                    Reset
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-5 py-2.5 text-sm font-medium text-white bg-[#f75c5f] rounded-lg hover:bg-[#e05558] transition-colors"
+                                    className="flex-[2] px-4 py-2.5 text-sm font-medium text-white bg-primary rounded-xl hover:bg-primary-dark transition-colors shadow-sm shadow-primary/20"
                                 >
-                                    Apply Filters
+                                    Search Properties
                                 </button>
                             </div>
                         </form>
@@ -191,11 +223,26 @@ const SearchModal = ({ onApplyFilters }: SearchModalProps) => {
                 </div>
             </Dialog>
 
+            {/* Trigger Button */}
             <div
                 onClick={handleClick}
-                className={`search-modal mt-4 bg-white rounded-xl shadow-xl p-6 max-w-xl w-full pointer-events-auto cursor-pointer text-xl border-none ${applied ? "text-gray-800" : "text-gray-500"}`}
+                className={`mt-4 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl p-4 max-w-xl w-full pointer-events-auto cursor-pointer border border-white/50 transition-all hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99] ${applied ? "text-slate-800" : "text-slate-400"}`}
             >
-                {displayText}
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-primary-light flex items-center justify-center shrink-0">
+                        <svg className="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className={`text-base font-medium truncate ${applied ? "text-slate-900" : "text-slate-400"}`}>
+                            {displayText}
+                        </p>
+                    </div>
+                    <svg className="w-5 h-5 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </div>
             </div>
         </>
     );

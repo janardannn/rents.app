@@ -26,10 +26,9 @@ const paytone = Paytone_One({
   display: "swap"
 });
 
-
 export const metadata: Metadata = {
-  title: "rents.app",
-  description: "build by github.com/janardannn",
+  title: "rents.app — Find Your Perfect Rental",
+  description: "Discover PGs, flats, and shared accommodations near you. Map-based rental search made simple.",
 };
 
 export default function RootLayout({
@@ -40,7 +39,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning={true}>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${paytone.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable} ${paytone.variable} antialiased bg-background text-text`}
       >
         <SessionProvider>{children}</SessionProvider>
       </body>

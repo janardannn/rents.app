@@ -311,9 +311,9 @@ export default function MapboxMap({ listings = [], flyTo, onListingClick, select
             {showViewToggle && (
                 <button
                     onClick={toggleView}
-                    className="fixed bottom-6 right-6 bg-white rounded-md shadow-lg px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer border border-gray-200 z-30"
+                    className="fixed bottom-6 right-6 bg-white/95 backdrop-blur-md rounded-xl shadow-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white transition-all cursor-pointer border border-slate-100 z-30 hover:shadow-xl"
                 >
-                    {view === "3D" ? "2D" : "3D"}
+                    {view === "3D" ? "2D" : "3D"} View
                 </button>
             )}
         </>

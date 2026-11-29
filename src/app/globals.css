@@ -1,34 +1,158 @@
 @import "tailwindcss";
 
 html {
-  font-size: 17px;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  font-family: var(--font-outfit), sans-serif;
-}
-
-/* :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  background-color: #0c0a09;
+  color: #fafaf9;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-primary: #f75c5f;
+  --color-primary-dark: #dc2626;
+  --color-primary-light: #fef2f2;
+  --color-surface: #ffffff;
+  --color-background: #fafaf9;
+  --color-background-dark: #0c0a09;
+  --color-border: #e7e5e4;
+  --color-border-subtle: #f5f5f4;
+  --color-text: #1c1917;
+  --color-text-secondary: #78716c;
+  --color-text-muted: #a8a29e;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-} */
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a29e;
+}
+
+/* Mapbox search box styling override */
+.mapboxgl-ctrl-geocoder {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-shadow: none !important;
+  background: #fafaf9 !important;
+  border: 2px solid #e7e5e4 !important;
+  border-radius: 1rem !important;
+  font-family: var(--font-outfit), sans-serif !important;
+  transition: all 0.2s ease !important;
+}
+
+.mapboxgl-ctrl-geocoder:focus-within {
+  border-color: #f75c5f !important;
+  background: #ffffff !important;
+}
+
+.mapboxgl-ctrl-geocoder--input {
+  padding: 0.875rem 2.75rem !important;
+  font-size: 1rem !important;
+  height: auto !important;
+  border-radius: 1rem !important;
+  color: #1c1917 !important;
+}
+
+.mapboxgl-ctrl-geocoder--input::placeholder {
+  color: #a8a29e !important;
+}
+
+.mapboxgl-ctrl-geocoder--icon-search {
+  top: 0.875rem !important;
+  left: 0.875rem !important;
+  fill: #a8a29e !important;
+}
+
+.mapboxgl-ctrl-geocoder--button {
+  top: 0.625rem !important;
+}
+
+.mapboxgl-ctrl-geocoder--suggestion-title {
+  font-size: 0.9375rem !important;
+  color: #1c1917 !important;
+}
+
+.mapboxgl-ctrl-geocoder--suggestion-address {
+  font-size: 0.8125rem !important;
+  color: #78716c !important;
+}
+
+.mapboxgl-ctrl-geocoder--suggestion:hover {
+  background: #fafaf9 !important;
+}
+
+/* Animations */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(247, 92, 95, 0.3); }
+  50% { box-shadow: 0 0 40px rgba(247, 92, 95, 0.5); }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+.animate-slide-up {
+  animation: slide-up 0.6s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.5s ease-out forwards;
+}
+
+/* Utility */
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-light {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #f75c5f 0%, #fb923c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}

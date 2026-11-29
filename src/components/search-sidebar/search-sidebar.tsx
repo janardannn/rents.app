@@ -101,18 +101,27 @@ export default function SearchSidebar({ initialFilters, onFiltersChange, listing
         });
     };
 
+    const activeFilterCount = [
+        watch("pg"), watch("flat"), watch("shared"),
+        watch("ownerOwner"), watch("ownerBroker"),
+        watch("furnished"), watch("semiFurnished"), watch("unfurnished"),
+        watch("bedrooms"),
+    ].filter(Boolean).length;
+
     return (
         <div className="h-full flex flex-col bg-white">
-            <div className="px-4 py-3 border-b border-gray-100 shrink-0 flex items-center justify-between">
-                <Logo height={100} width={100} />
+            {/* Header */}
+            <div className="px-4 py-3 border-b border-slate-100 shrink-0 flex items-center justify-between bg-white">
+                <Logo height={90} width={90} />
                 <UserMenu variant="inline" />
             </div>
 
             <div className="flex-1 overflow-y-auto">
-            <form onSubmit={handleSubmit(onSubmit)} className="p-5 space-y-6">
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">Location</h3>
-                    <div className="mt-2">
+                {/* Filters Form */}
+                <form onSubmit={handleSubmit(onSubmit)} className="p-4 space-y-5">
+                    {/* Location */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Location</label>
                         <SearchBox
                             accessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN as string}
                             value={initialFilters.location}
@@ -127,78 +136,87 @@ export default function SearchSidebar({ initialFilters, onFiltersChange, listing
                             options={{ language: "en", country: "IN" }}
                         />
                     </div>
-                </div>
 
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">Property Type</h3>
-                    <div className="mt-2 flex flex-wrap gap-3">
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("pg")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>PG</span>
-                        </label>
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("flat")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Flat</span>
-                        </label>
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("shared")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Shared Room</span>
-                        </label>
+                    {/* Property Type */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Property Type</label>
+                        <div className="flex flex-wrap gap-2">
+                            {[
+                                { key: "pg" as const, label: "PG" },
+                                { key: "flat" as const, label: "Flat" },
+                                { key: "shared" as const, label: "Shared" },
+                            ].map((item) => (
+                                <label
+                                    key={item.key}
+                                    className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-300 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary-light"
+                                >
+                                    <input type="checkbox" {...register(item.key)} className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary" />
+                                    <span className="text-sm text-slate-700">{item.label}</span>
+                                </label>
+                            ))}
+                        </div>
                     </div>
-                </div>
 
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">Furnishing</h3>
-                    <div className="mt-2 flex flex-wrap gap-3">
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("furnished")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Furnished</span>
-                        </label>
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("semiFurnished")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Semi</span>
-                        </label>
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("unfurnished")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Unfurnished</span>
-                        </label>
+                    {/* Furnishing */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Furnishing</label>
+                        <div className="flex flex-wrap gap-2">
+                            {[
+                                { key: "furnished" as const, label: "Furnished" },
+                                { key: "semiFurnished" as const, label: "Semi" },
+                                { key: "unfurnished" as const, label: "Unfurnished" },
+                            ].map((item) => (
+                                <label
+                                    key={item.key}
+                                    className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-300 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary-light"
+                                >
+                                    <input type="checkbox" {...register(item.key)} className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary" />
+                                    <span className="text-sm text-slate-700">{item.label}</span>
+                                </label>
+                            ))}
+                        </div>
                     </div>
-                </div>
 
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">BHK</h3>
-                    <select {...register("bedrooms")} className="mt-2 w-full text-base border border-gray-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-400 focus:border-transparent">
-                        <option value="">Any</option>
-                        <option value="1">1 BHK</option>
-                        <option value="2">2 BHK</option>
-                        <option value="3">3 BHK</option>
-                        <option value="4">4 BHK</option>
-                        <option value="5">5+ BHK</option>
-                    </select>
-                </div>
-
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">Owner Type</h3>
-                    <div className="mt-2 flex flex-wrap gap-3">
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("ownerOwner")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Owner</span>
-                        </label>
-                        <label className="flex items-center space-x-2 text-base">
-                            <input type="checkbox" {...register("ownerBroker")} className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-400" />
-                            <span>Broker</span>
-                        </label>
+                    {/* BHK */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">BHK</label>
+                        <select {...register("bedrooms")} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                            <option value="">Any</option>
+                            <option value="1">1 BHK</option>
+                            <option value="2">2 BHK</option>
+                            <option value="3">3 BHK</option>
+                            <option value="4">4 BHK</option>
+                            <option value="5">5+ BHK</option>
+                        </select>
                     </div>
-                </div>
 
-                <div>
-                    <div className="flex justify-between items-center">
-                        <h3 className="text-base font-semibold text-gray-800">Budget Range</h3>
-                        <span className="text-base font-medium text-gray-900">
-                            ₹{budgetValues[0]} - ₹{budgetValues[1]}
-                        </span>
+                    {/* Owner Type */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">Posted By</label>
+                        <div className="flex flex-wrap gap-2">
+                            {[
+                                { key: "ownerOwner" as const, label: "Owner" },
+                                { key: "ownerBroker" as const, label: "Broker" },
+                            ].map((item) => (
+                                <label
+                                    key={item.key}
+                                    className="relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:border-slate-300 transition-all has-[:checked]:border-primary has-[:checked]:bg-primary-light"
+                                >
+                                    <input type="checkbox" {...register(item.key)} className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary" />
+                                    <span className="text-sm text-slate-700">{item.label}</span>
+                                </label>
+                            ))}
+                        </div>
                     </div>
-                    <div className="mt-2">
+
+                    {/* Budget */}
+                    <div>
+                        <div className="flex justify-between items-center mb-2">
+                            <label className="text-sm font-medium text-slate-700">Budget</label>
+                            <span className="text-sm font-semibold text-slate-900">
+                                ₹{budgetValues[0].toLocaleString("en-IN")} — ₹{budgetValues[1].toLocaleString("en-IN")}
+                            </span>
+                        </div>
                         <Controller
                             name="budget"
                             control={control}
@@ -211,51 +229,67 @@ export default function SearchSidebar({ initialFilters, onFiltersChange, listing
                                     max={100000}
                                     step={500}
                                 >
-                                    <Slider.Track className="bg-gray-400 relative grow rounded-full h-[3px]">
-                                        <Slider.Range className="absolute bg-[#f75c5f] rounded-full h-full" />
+                                    <Slider.Track className="bg-slate-200 relative grow rounded-full h-[3px]">
+                                        <Slider.Range className="absolute bg-primary rounded-full h-full" />
                                     </Slider.Track>
-                                    <Slider.Thumb className="border block w-5 h-5 bg-white shadow-md rounded-full hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f75c5f]" />
-                                    <Slider.Thumb className="border block w-5 h-5 bg-white shadow-md rounded-full hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#f75c5f]" />
+                                    <Slider.Thumb className="block w-5 h-5 bg-white border border-slate-200 shadow-md rounded-full hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary cursor-grab active:cursor-grabbing" />
+                                    <Slider.Thumb className="block w-5 h-5 bg-white border border-slate-200 shadow-md rounded-full hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary cursor-grab active:cursor-grabbing" />
                                 </Slider.Root>
                             )}
                         />
                     </div>
-                </div>
 
-                <div>
-                    <h3 className="text-base font-semibold text-gray-800">Sort By</h3>
-                    <select {...register("sortBy")} className="mt-2 w-full text-base border border-gray-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-red-400 focus:border-transparent">
-                        <option value="distance">Nearest</option>
-                        <option value="price_asc">Price: Low to High</option>
-                        <option value="price_desc">Price: High to Low</option>
-                        <option value="newest">Newest First</option>
-                    </select>
-                </div>
-
-                <button
-                    type="submit"
-                    className="w-full py-2.5 text-base font-medium text-white bg-[#f75c5f] rounded-lg hover:bg-[#e05558] transition-colors cursor-pointer"
-                >
-                    Update Search
-                </button>
-            </form>
-
-            {listings.length > 0 && (
-                <div className="border-t border-gray-100">
-                    <div className="p-4 pb-1">
-                        <h3 className="text-lg font-semibold text-gray-800">{listings.length} Properties Found</h3>
+                    {/* Sort & CTA */}
+                    <div className="flex gap-3">
+                        <div className="flex-1">
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">Sort By</label>
+                            <select {...register("sortBy")} className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all">
+                                <option value="distance">Nearest</option>
+                                <option value="price_asc">Price: Low to High</option>
+                                <option value="price_desc">Price: High to Low</option>
+                                <option value="newest">Newest First</option>
+                            </select>
+                        </div>
                     </div>
-                    <div className="px-4 pb-4 space-y-2">
-                        {listings.map(listing => (
-                            <ListingCard
-                                key={listing.id}
-                                listing={listing}
-                                onClick={(l) => onListingClick?.(l)}
-                            />
-                        ))}
+
+                    <button
+                        type="submit"
+                        className="w-full py-2.5 text-sm font-medium text-white bg-primary rounded-xl hover:bg-primary-dark transition-colors shadow-sm shadow-primary/20"
+                    >
+                        {activeFilterCount > 0 ? `Update Search (${activeFilterCount} filters)` : "Update Search"}
+                    </button>
+                </form>
+
+                {/* Results */}
+                {listings.length > 0 && (
+                    <div className="border-t border-slate-100">
+                        <div className="px-4 py-3 flex items-center justify-between">
+                            <h3 className="text-sm font-semibold text-slate-900">{listings.length} Properties</h3>
+                            <span className="text-xs text-slate-400">Scroll to explore</span>
+                        </div>
+                        <div className="px-4 pb-4 space-y-3">
+                            {listings.map(listing => (
+                                <ListingCard
+                                    key={listing.id}
+                                    listing={listing}
+                                    onClick={(l) => onListingClick?.(l)}
+                                />
+                            ))}
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+
+                {listings.length === 0 && (
+                    <div className="px-4 py-12 text-center">
+                        <div className="w-16 h-16 rounded-2xl bg-slate-50 flex items-center justify-center mx-auto mb-3">
+                            <svg className="w-8 h-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                        <p className="text-sm font-medium text-slate-500">No properties found</p>
+                        <p className="text-xs text-slate-400 mt-1">Try adjusting your filters</p>
+                    </div>
+                )}
             </div>
         </div>
     );

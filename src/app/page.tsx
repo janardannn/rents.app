@@ -37,25 +37,31 @@ export default function HomePage() {
   };
 
   return (
-    <main>
-      <div className="relative h-screen w-screen">
-        <div className="absolute inset-0">
-          <MapComponent />
+    <main className="relative h-screen w-screen overflow-hidden">
+      {/* Map Background */}
+      <div className="absolute inset-0">
+        <MapComponent />
+      </div>
+
+      {/* Subtle gradient overlay for readability */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(15,23,42,0.75)_0%,_rgba(15,23,42,0.45)_40%,_rgba(15,23,42,0.15)_100%)] pointer-events-none" />
+
+      {/* User Menu */}
+      <UserMenu variant="floating" />
+
+      {/* Center Content */}
+      <div className="relative z-10 flex flex-col justify-center items-center h-full pointer-events-none px-4">
+        <div className="pointer-events-none mb-2">
+          <Logo height={180} width={180} />
         </div>
 
-        <div className="absolute inset-0 bg-black/41 bg-[radial-gradient(ellipse_at_center,_rgba(0,0,0,0.88)_0%,_rgba(0,0,0,0.60)_22%,_transparent_80%)] pointer-events-none" />
+        <h1 className="text-white/90 text-lg md:text-xl font-medium tracking-wide mb-8 text-center pointer-events-none">
+          Find your perfect PG, flat, or shared room
+        </h1>
 
-        <UserMenu variant="floating" />
-
-        <div className="relative z-10 flex flex-col justify-center items-center h-full pointer-events-none">
-          <div className="pointer-events-none">
-            <Logo height={200} width={200} />
-          </div>
-
-          <div className="flex flex-col items-center">
-            <SearchModal onApplyFilters={handleApplyFilters} />
-            <SearchButton />
-          </div>
+        <div className="flex flex-col items-center w-full max-w-xl pointer-events-auto">
+          <SearchModal onApplyFilters={handleApplyFilters} />
+          <SearchButton />
         </div>
       </div>
     </main>
