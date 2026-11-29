@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Demo listings across Bengaluru so the map, rent pulse and skyline have something to chew on.
 //
-//   npm run db:demo          (re)creates ~385 demo listings + 14 demo owners, backfills metro data
+//   npm run db:demo          (re)creates ~385 demo listings, 14 owners, ~256 tenant reports,
+//                            ~188 street notes; backfills metro + house-rule data
 //   npm run db:demo:remove   deletes every demo row (ids start with "demo_")
 //
 // Deterministic: the same seed always produces the same listings. Demo owners log in with
@@ -188,9 +189,183 @@ function makeListing(i, [locName, tier, centre, radius, landmark]) {
   };
 }
 
+
+// ---------- community: house rules, tenant reports, street notes ----------
+// Water and flooding profiles follow well-known city patterns: the old core is on Cauvery
+// supply, the eastern/ORR belt leans on borewells and tankers, low-lying stretches flood.
+const CAUVERY = new Set(["Koramangala", "Indiranagar", "Domlur", "Ulsoor", "Richmond Town", "Frazer Town", "Jayanagar", "Malleshwaram", "Basavanagudi", "Rajajinagar", "Vijayanagar", "RT Nagar", "Banashankari", "JP Nagar", "BTM Layout", "CV Raman Nagar", "Sahakar Nagar"]);
+const TANKER = new Set(["Bellandur", "Sarjapur Road", "Whitefield", "Marathahalli", "Brookefield", "Mahadevapura", "Hoodi", "Thanisandra", "Hennur", "KR Puram", "Electronic City", "Begur", "Kudlu Gate"]);
+const FLOODS = new Set(["Bellandur", "Sarjapur Road", "Mahadevapura", "BTM Layout", "HSR Layout", "Hebbal", "Marathahalli", "KR Puram", "Begur"]);
+const TRADITIONAL = new Set(["Jayanagar", "Basavanagudi", "Malleshwaram", "Rajajinagar", "Banashankari"]);
+
+function nearestLocality(lng, lat) {
+  let best = LOCALITIES[0], bestD = Infinity;
+  for (const loc of LOCALITIES) {
+    const d = haversine([lng, lat], [loc[2][1], loc[2][0]]);
+    if (d < bestD) { bestD = d; best = loc; }
+  }
+  return best;
+}
+const chance = p => rand() < p;
+const waterFor = name =>
+  CAUVERY.has(name) ? (chance(0.8) ? "CAUVERY" : "MIXED") : TANKER.has(name) ? pick(["TANKER", "TANKER", "BOREWELL", "BOREWELL", "MIXED"]) : pick(["CAUVERY", "MIXED", "BOREWELL"]);
+
+/** Fills house rules / water / power for every listing still missing them (demo and original seed). */
+async function backfillRules() {
+  const rows = await sql`SELECT id, title, "propertyType", ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat FROM listings WHERE "waterSource" IS NULL`;
+  const updates = rows.map(r => {
+    const [name, tier] = nearestLocality(r.lng, r.lat);
+    const trad = TRADITIONAL.has(name);
+    const allows = [];
+    if (r.propertyType === "PG") {
+      allows.push("bachelors");
+      if (chance(0.3)) allows.push("visitors");
+      if (chance(0.55)) allows.push("non_veg");
+    } else {
+      if (chance(trad ? 0.45 : 0.72)) allows.push("bachelors");
+      if (chance(0.6)) allows.push("couples");
+      if (chance(trad ? 0.4 : 0.68)) allows.push("non_veg");
+      if (chance(0.24)) allows.push("pets");
+      if (chance(0.55)) allows.push("visitors");
+    }
+    const t = String(r.title).toLowerCase();
+    const pgGender = r.propertyType !== "PG" ? null : t.includes("ladies") ? "FEMALE" : t.includes("gents") ? "MALE" : "ANY";
+    const powerBackup = r.propertyType === "PG" ? pick(["FULL", "FULL", "PARTIAL"]) : tier === 0 ? pick(["FULL", "FULL", "PARTIAL"]) : pick(["FULL", "PARTIAL", "PARTIAL", "NONE"]);
+    return { id: r.id, allows, pgGender, waterSource: waterFor(name), powerBackup };
+  });
+  for (let i = 0; i < updates.length; i += 150) {
+    await sql.query(
+      `UPDATE listings l SET allows = v.allows, "pgGender" = v."pgGender", "waterSource" = v."waterSource", "powerBackup" = v."powerBackup"
+       FROM jsonb_to_recordset($1::jsonb) AS v(id text, allows text[], "pgGender" text, "waterSource" text, "powerBackup" text)
+       WHERE l.id = v.id`,
+      [JSON.stringify(updates.slice(i, i + 150))],
+    );
+  }
+  console.log(`backfilled house rules for ${updates.length} listings`);
+}
+
+const FIRST = ["Aditi", "Rahul", "Sneha", "Karthik", "Priyanka", "Arjun", "Meghana", "Vivek", "Nisha", "Rohan", "Ananya", "Siddharth", "Pooja", "Imran", "Lakshmi", "Deepak", "Tanvi", "Manoj", "Shreya", "Varun", "Fatima", "Kiran", "Divya", "Abhishek"];
+const handle = () => (chance(0.35) ? pick(["Resident", "Neighbour", "Tenant", "Local"]) + ` · ${int(1, 7)} yrs here` : `${pick(FIRST)} · ${pick(["lives here", "moved here " + int(2019, 2026), "renting nearby", "local"])}`);
+
+const REPORT_NOTES = {
+  FULL: ["Got the full deposit back within a week. Rare in this city.", "Landlord did a quick walkthrough and returned everything.", "Full refund, though I had to follow up three times.", "Owner was fair: returned all of it, no painting charge."],
+  PARTIAL: ["Deducted for painting even after only 14 months.", "Cut {cut} for 'deep cleaning' with no bills shown.", "Kept {cut} citing wall damage that was there when I moved in. Take move-in photos.", "Painting plus 'maintenance' came to {cut}. Negotiated half of it back."],
+  NONE: ["Deposit never returned. Owner stopped answering after I moved out.", "Landlord claimed repairs ate the entire deposit."],
+  NOT_YET: ["Landlord fixes things the same day. Good so far.", "Rent goes up {hike}% every renewal without discussion.", "Visitors are restricted after 10 pm by the association.", "Water tanker ₹800–₹1,200 twice a month in April and May.", "Quiet lane, but the owner lives downstairs and notices everything.", "Maintenance went up ₹1,000 this year with no notice."],
+};
+
+async function insertReports() {
+  const counts = [9, 7, 5];
+  const reports = [];
+  let n = 0;
+  for (const [name, tier, centre, radius] of LOCALITIES) {
+    const culture = 0.75 + ((name.length * 13) % 9) / 30; // how deposit-friendly landlords here tend to be
+    for (let k = 0; k < counts[tier]; k++) {
+      const roll = rand();
+      const type = roll < 0.55 ? "FLAT" : roll < 0.8 ? "PG" : "SHARED";
+      const bhk = type === "FLAT" ? pick([1, 2, 2, 2, 3, 3]) : null;
+      const perBed = PER_BED[type][tier] * (0.92 + gauss() * 0.09);
+      const rent = round500(type === "FLAT" ? perBed * BHK_FACTOR[bhk] : perBed);
+      const deposit = rent * (type === "FLAT" ? pick([5, 6, 6, 8, 10]) : type === "PG" ? 1 : pick([2, 3]));
+      const past = chance(0.6);
+      let outcome = "NOT_YET", deducted = null;
+      if (past) {
+        const r = rand() * culture;
+        outcome = r > 0.43 ? "FULL" : r > 0.07 ? "PARTIAL" : "NONE";
+        if (outcome === "PARTIAL") deducted = Math.round((deposit * between(0.08, 0.55)) / 500) * 500;
+        if (outcome === "NONE") deducted = deposit;
+      }
+      const landlord = outcome === "FULL" ? int(4, 5) : outcome === "PARTIAL" ? int(2, 4) : outcome === "NONE" ? int(1, 2) : int(2, 5);
+      const water = CAUVERY.has(name) ? int(4, 5) : TANKER.has(name) ? int(1, 3) : int(3, 4);
+      const hike = past ? null : pick([5, 5, 7, 8, 10, 10, 10, 12, 15]);
+      let note = null;
+      if (chance(0.6)) note = pick(REPORT_NOTES[outcome]).replace("{cut}", "₹" + (deducted ?? 15000).toLocaleString("en-IN")).replace("{hike}", String(hike ?? 10));
+      const [lng, lat] = jitter(centre, radius);
+      reports.push({
+        id: `demo_r${String(++n).padStart(4, "0")}`, lng, lat, locality: name, type, bhk, rent, deposit,
+        maintenance: type === "FLAT" ? pick([0, 1500, 2000, 2500, 3000, 4000]) : 0,
+        movedInYear: past ? int(2019, 2024) : int(2023, 2026), hike, outcome, deducted, landlord, water, note,
+        createdAt: new Date(Date.now() - int(0, 120) * 86400000 - int(0, 86400) * 1000).toISOString(),
+      });
+    }
+  }
+  for (let i = 0; i < reports.length; i += 60) {
+    await sql.query(
+      `INSERT INTO tenant_reports (id, "clientKey", location, locality, "propertyType", bedrooms, rent, deposit, maintenance,
+         "movedInYear", "lastHikePct", "depositOutcome", "depositDeducted", "landlordRating", "waterRating", note, "createdAt")
+       SELECT v.id, 'demo', ST_SetSRID(ST_MakePoint(v.lng, v.lat), 4326)::geography, v.locality, v.type::"PropertyType", v.bhk, v.rent,
+              v.deposit, v.maintenance, v."movedInYear", v.hike, v.outcome::"DepositOutcome", v.deducted, v.landlord, v.water, v.note, v."createdAt"
+       FROM jsonb_to_recordset($1::jsonb) AS v(id text, lng float8, lat float8, locality text, type text, bhk int, rent int, deposit int,
+         maintenance int, "movedInYear" int, hike int, outcome text, deducted int, landlord int, water int, note text, "createdAt" timestamp)`,
+      [JSON.stringify(reports.slice(i, i + 60))],
+    );
+  }
+  console.log(`inserted ${reports.length} demo tenant reports`);
+}
+
+const NOTE_TEMPLATES = {
+  WATER: ["Cauvery supply every alternate day here; most buildings have a sump, so it's fine.", "Borewell went dry last April. Tankers were ₹1,200 a load. Ask owners about summer.", "Water is hard here: buy a softener or your taps will scale up in months.", "Society runs entirely on tankers in summer and splits the cost into maintenance.", "Ask for the BWSSB bill before signing. Some owners overcharge for water."],
+  POWER: ["Short power cuts most evenings during the monsoon. Check for inverter backup.", "Rarely lose power on this side; BESCOM line was upgraded last year.", "Frequent 1–2 hour outages in summer afternoons. WFH folks, get a UPS."],
+  FLOOD: ["The underpass floods knee-deep after heavy rain. Avoid ground-floor flats on the low side.", "Main road waterlogs every October. Two-wheelers get stuck; plan a different route.", "Basement parking flooded twice in 2025. Ask the society about drainage work."],
+  SAFETY: ["Main road is well-lit and busy till midnight. Inner cross roads get quiet after 10.", "Stray dogs on the inner lanes at night. Walk the main road if you're out late.", "Gated layouts here have guards at night; independent houses don't."],
+  NOISE: ["Metro construction on the main road: drilling till 9 pm on weekdays.", "Flight path noise in the early morning. You get used to it.", "Quiet residential lanes; the only noise is the morning vegetable cart."],
+  FOOD: ["Darshini on the corner does ₹40 breakfasts. Best idli for a kilometre.", "Loads of cloud kitchens here: delivery takes 15 minutes, any cuisine.", "Sunday market sells fresh vegetables for half the supermarket price."],
+  GREEN: ["Lake walking loop is about 3 km and lovely before 7 am.", "Small park with an open gym two lanes in. Busy with families in the evening.", "Tree-lined streets keep it a couple of degrees cooler in summer."],
+  TRANSIT: ["{metro} metro is a {walk} min walk; the feeder bus runs every 15 min at peak.", "Autos refuse short trips here at peak hour. Bike taxis are quicker.", "BMTC buses to the ORR every 10 minutes from the main road stop."],
+  TIP: ["Landlords here usually ask 6 months' deposit, but many settle for 4 if you push.", "Take dated photos of every wall at move-in. Deposit deductions are common.", "Brokers pose as owners on most apps here. Ask for the EB bill in the owner's name.", "Maintenance is often ₹3–4/sqft in gated communities here. Ask before signing."],
+  QUESTION: ["How bad is the water situation here in April–May?", "Is it safe to walk back from {metro} metro after 11 pm?", "Does this area flood during the monsoon? Looking at a ground-floor flat.", "Any bachelor-friendly owners around here? Most say families only."],
+};
+const REPLIES = ["Lived here 3 years: summer is tough, but sumps get you through.", "Fine on the main road. I'd avoid the inner lanes late at night.", "Yes, the low side floods. Upper floors are fine.", "Try the lanes behind the main road; owners there are more relaxed.", "Ask the security guard: they know which buildings get tankers."];
+
+async function insertNotes() {
+  const counts = [6, 5, 4];
+  const notes = [];
+  const replies = [];
+  let n = 0;
+  for (const [name, tier, centre, radius] of LOCALITIES) {
+    for (let k = 0; k < counts[tier]; k++) {
+      const weights = { WATER: TANKER.has(name) ? 4 : 1.5, POWER: 1, FLOOD: FLOODS.has(name) ? 3 : 0.2, SAFETY: 1.3, NOISE: 0.9, FOOD: 1.5, GREEN: 1, TRANSIT: 1.4, TIP: 1.8, QUESTION: 1.6 };
+      const total = Object.values(weights).reduce((a, b) => a + b, 0);
+      let r = rand() * total, cat = "TIP";
+      for (const [c, w] of Object.entries(weights)) { if ((r -= w) <= 0) { cat = c; break; } }
+      const [lng, lat] = jitter(centre, radius);
+      const m = nearestMetro(lng, lat);
+      const body = pick(NOTE_TEMPLATES[cat]).replace("{metro}", m.name).replace("{walk}", String(Math.min(m.walk, 25)));
+      const id = `demo_n${String(++n).padStart(4, "0")}`;
+      const reps = cat === "QUESTION" ? int(1, 3) : 0;
+      for (let j = 0; j < reps; j++) replies.push({ id: `${id}_r${j}`, noteId: id, authorName: handle(), body: pick(REPLIES) });
+      notes.push({
+        id, lng, lat, locality: name, category: cat, body, authorName: handle(),
+        upvotes: Math.floor(Math.pow(rand(), 2.2) * 48), replyCount: reps,
+        createdAt: new Date(Date.now() - int(0, 75) * 86400000 - int(0, 86400) * 1000).toISOString(),
+      });
+    }
+  }
+  await sql.query(
+    `INSERT INTO street_notes (id, "clientKey", "authorName", location, locality, category, body, upvotes, "replyCount", "createdAt")
+     SELECT v.id, 'demo', v."authorName", ST_SetSRID(ST_MakePoint(v.lng, v.lat), 4326)::geography, v.locality, v.category::"NoteCategory",
+            v.body, v.upvotes, v."replyCount", v."createdAt"
+     FROM jsonb_to_recordset($1::jsonb) AS v(id text, "authorName" text, lng float8, lat float8, locality text, category text, body text,
+       upvotes int, "replyCount" int, "createdAt" timestamp)`,
+    [JSON.stringify(notes)],
+  );
+  if (replies.length) {
+    await sql.query(
+      `INSERT INTO street_note_replies (id, "noteId", "authorName", body, "createdAt")
+       SELECT v.id, v."noteId", v."authorName", v.body, NOW() - (random() * interval '20 days')
+       FROM jsonb_to_recordset($1::jsonb) AS v(id text, "noteId" text, "authorName" text, body text)`,
+      [JSON.stringify(replies)],
+    );
+  }
+  console.log(`inserted ${notes.length} demo street notes, ${replies.length} replies`);
+}
+
 // ---------- run ----------
 
 async function remove() {
+  const [r] = await sql`DELETE FROM tenant_reports WHERE id LIKE 'demo\\_%' RETURNING 1`.then(x => [x.length]);
+  const [nt] = await sql`DELETE FROM street_notes WHERE id LIKE 'demo\\_%' RETURNING 1`.then(x => [x.length]);
+  console.log(`removed ${r} demo tenant reports, ${nt} demo street notes`);
   const [l] = await sql`DELETE FROM listings WHERE id LIKE 'demo\\_%' RETURNING 1`.then(r => [r.length]);
   const [u] = await sql`DELETE FROM users WHERE id LIKE 'demo\\_%' RETURNING 1`.then(r => [r.length]);
   console.log(`removed ${l} demo listings, ${u} demo owners`);
@@ -252,4 +427,7 @@ await remove();
 if (!process.argv.includes("--remove")) {
   await insert();
   await backfillMetro();
+  await backfillRules();
+  await insertReports();
+  await insertNotes();
 }

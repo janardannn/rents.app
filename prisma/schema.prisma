@@ -32,6 +32,32 @@ enum FurnishingStatus {
   UNFURNISHED
 }
 
+enum DepositOutcome {
+  FULL
+  PARTIAL
+  NONE
+  NOT_YET
+}
+
+enum NoteCategory {
+  WATER
+  POWER
+  FLOOD
+  SAFETY
+  NOISE
+  FOOD
+  GREEN
+  TRANSIT
+  TIP
+  QUESTION
+}
+
+enum FlagKind {
+  RENTED
+  FAKE
+  BROKER
+}
+
 model User {
   id        String      @id @default(cuid())
   name      String
@@ -43,6 +69,9 @@ model User {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   listings  Listing[]
+  reports   TenantReport[]
+  notes     StreetNote[]
+  replies   StreetNoteReply[]
 
   @@map("users")
 }
@@ -77,12 +106,134 @@ model Listing {
   nearestBusDistance   Int?
   nearestBusWalkTime   Int?
   images       String[]
+
+  // House rules and practical facts renters filter on.
+  // allows: subset of bachelors | couples | non_veg | pets | visitors
+  allows       String[]         @default([])
+  pgGender     String?          // MALE | FEMALE | ANY (PGs only)
+  waterSource  String?          // CAUVERY | BOREWELL | TANKER | MIXED
+  powerBackup  String?          // FULL | PARTIAL | NONE
+
   userId       String
   user         User             @relation(fields: [userId], references: [id])
+  flags        ListingFlag[]
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
   @@index([location], type: Gist)
   @@index([userId])
   @@map("listings")
+}
+
+/// What a renter actually pays and how the tenancy went. Feeds the rent ledger,
+/// deposit-return record and "is my rent fair?" checks. Anonymous allowed.
+model TenantReport {
+  id              String          @id @default(cuid())
+  userId          String?
+  user            User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clientKey       String?
+  location        Unsupported("geography(Point, 4326)")
+  locality        String
+  propertyType    PropertyType
+  bedrooms        Int?
+  rent            Int
+  deposit         Int?
+  maintenance     Int?
+  movedInYear     Int?
+  lastHikePct     Int?
+  depositOutcome  DepositOutcome?
+  depositDeducted Int?
+  landlordRating  Int?
+  waterRating     Int?
+  note            String?
+  createdAt       DateTime        @default(now())
+
+  @@index([location], type: Gist)
+  @@map("tenant_reports")
+}
+
+/// Local knowledge pinned to the map: water, power cuts, flooding, safety, food, questions.
+model StreetNote {
+  id         String            @id @default(cuid())
+  userId     String?
+  user       User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clientKey  String?
+  authorName String
+  location   Unsupported("geography(Point, 4326)")
+  locality   String?
+  category   NoteCategory
+  body       String
+  upvotes    Int               @default(0)
+  replyCount Int               @default(0)
+  createdAt  DateTime          @default(now())
+  votes      StreetNoteVote[]
+  replies    StreetNoteReply[]
+
+  @@index([location], type: Gist)
+  @@map("street_notes")
+}
+
+model StreetNoteVote {
+  noteId    String
+  note      StreetNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  voterKey  String
+  createdAt DateTime   @default(now())
+
+  @@id([noteId, voterKey])
+  @@map("street_note_votes")
+}
+
+model StreetNoteReply {
+  id         String     @id @default(cuid())
+  noteId     String
+  note       StreetNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  authorName String
+  body       String
+  createdAt  DateTime   @default(now())
+
+  @@index([noteId])
+  @@map("street_note_replies")
+}
+
+/// A shared shortlist: anyone with the code can vote and comment.
+model Board {
+  id         String      @id @default(cuid())
+  code       String      @unique
+  title      String
+  listingIds String[]
+  anchors    String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  votes      BoardVote[]
+
+  @@map("boards")
+}
+
+model BoardVote {
+  id        String   @id @default(cuid())
+  boardId   String
+  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  listingId String
+  voter     String
+  vote      Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([boardId, listingId, voter])
+  @@map("board_votes")
+}
+
+/// Renter reports that a listing is already rented, fake, or a broker posing as owner.
+model ListingFlag {
+  id          String   @id @default(cuid())
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  kind        FlagKind
+  reporterKey String
+  createdAt   DateTime @default(now())
+
+  @@unique([listingId, kind, reporterKey])
+  @@map("listing_flags")
 }
