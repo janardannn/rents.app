@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
@@ -39,7 +40,9 @@ export default function PlaceSearch({
   const [busy, setBusy] = useState(false);
   const session = useRef<string>("");
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const listId = useId();
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
 
   if (!session.current && typeof crypto !== "undefined") session.current = crypto.randomUUID();
 
@@ -73,11 +76,45 @@ export default function PlaceSearch({
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (box.current?.contains(t) || list.current?.contains(t)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+
+  const showList = open && items.length > 0;
+
+  // The list is portalled to <body> with fixed positioning: the search box lives inside
+  // scroll areas, sticky headers and animated (transformed) wrappers, and any of those
+  // would otherwise trap it under neighbouring content. Track the input on scroll/resize
+  // and flip above it when there isn't room below (e.g. the mobile bottom sheet).
+  useLayoutEffect(() => {
+    if (!showList) return;
+    const place = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      const gap = 8;
+      const below = window.innerHeight - r.bottom - gap - 12;
+      const above = r.top - gap - 12;
+      const flip = below < 200 && above > below;
+      setPos({
+        position: "fixed",
+        left: r.left,
+        width: r.width,
+        maxHeight: Math.max(120, Math.min(320, flip ? above : below)),
+        ...(flip ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+      });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [showList]);
 
   const choose = async (s: Suggestion) => {
     setBusy(true);
@@ -136,30 +173,35 @@ export default function PlaceSearch({
         />
         {busy && <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-fg-3 border-t-coral" />}
       </div>
-      {open && items.length > 0 && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute left-0 right-0 top-full z-50 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-line-strong bg-ink-2 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] scroll-thin animate-fade"
-        >
-          {items.map((s, i) => (
-            <li key={s.mapbox_id + i} role="option" aria-selected={i === active}>
-              <button
-                type="button"
-                onMouseEnter={() => setActive(i)}
-                onClick={() => choose(s)}
-                className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${i === active ? "bg-white/8" : ""}`}
-              >
-                <Icon name={s.feature_type === "poi" ? "pin" : "globe"} size={16} className="mt-0.5 shrink-0 text-fg-3" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-fg">{s.name}</span>
-                  {s.place_formatted && <span className="block truncate text-xs text-fg-3">{s.place_formatted}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {showList &&
+        pos &&
+        createPortal(
+          <ul
+            ref={list}
+            id={listId}
+            role="listbox"
+            style={pos}
+            className="z-[100] overflow-y-auto rounded-2xl border border-line-strong bg-ink-2 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] scroll-thin animate-fade"
+          >
+            {items.map((s, i) => (
+              <li key={s.mapbox_id + i} role="option" aria-selected={i === active}>
+                <button
+                  type="button"
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => choose(s)}
+                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${i === active ? "bg-white/8" : ""}`}
+                >
+                  <Icon name={s.feature_type === "poi" ? "pin" : "globe"} size={16} className="mt-0.5 shrink-0 text-fg-3" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium text-fg">{s.name}</span>
+                    {s.place_formatted && <span className="block truncate text-xs text-fg-3">{s.place_formatted}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }

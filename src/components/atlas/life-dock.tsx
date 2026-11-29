@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Anchor, AnchorKind } from "@/lib/anchors";
 import { ANCHOR_COLORS, MAX_ANCHORS } from "@/lib/anchors";
 import type { Filters } from "@/lib/filters";
@@ -69,7 +69,6 @@ export default function LifeDock({
   onHover: (id: string | null) => void;
 }) {
   const [shown, setShown] = useState(PAGE);
-  const listTop = useRef<HTMLDivElement>(null);
   useEffect(() => setShown(PAGE), [results.length, filters.sort]);
 
   const nextKind: AnchorKind = anchors.some(a => a.kind === "work") ? (anchors.some(a => a.kind === "gym") ? "family" : "gym") : "work";
@@ -140,9 +139,7 @@ export default function LifeDock({
         </div>
 
         {/* Filters + results */}
-        <div className="sticky top-0 z-10 mt-5 border-y border-line bg-ink-2/95 px-4 py-3 backdrop-blur" ref={listTop}>
-          <FilterBar filters={filters} onChange={onFilters} hasAnchors={hasZones} />
-        </div>
+        <FilterBar filters={filters} onChange={onFilters} hasAnchors={hasZones} />
 
         <div className="px-2 pb-6 pt-2">
           <div className="flex items-center justify-between px-2.5 py-2 text-xs text-fg-3">

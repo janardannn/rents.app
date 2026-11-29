@@ -13,7 +13,9 @@ export async function GET(request: NextRequest) {
     const { swLng, swLat, neLng, neLat, limit, ...filters } = parsed.data;
     const values: unknown[] = [swLng, swLat, neLng, neLat];
     const where = [
-      `ST_Intersects(l."location", ST_MakeEnvelope($1, $2, $3, $4, 4326)::geography)`,
+      // Planar box test: a geography envelope spanning all 360° of longitude (the zoomed-out
+      // globe) degenerates to zero area and would match nothing.
+      `l."location"::geometry && ST_MakeEnvelope($1, $2, $3, $4, 4326)`,
       ...filterClauses(filters, values),
     ];
     values.push(limit);
