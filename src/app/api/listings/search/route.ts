@@ -1,65 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPrisma } from "@/lib/db";
 import { searchListingsSchema } from "@/lib/validations/listing";
+import { LISTING_COLUMNS, PULSE_JOIN, filterClauses } from "@/lib/listing-query";
 
+/** Radius search around a point. The map UI uses /bbox; this stays for API clients. */
 export async function GET(request: NextRequest) {
   try {
-    const params = Object.fromEntries(request.nextUrl.searchParams);
-    const parsed = searchListingsSchema.safeParse(params);
-
+    const parsed = searchListingsSchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.flatten().fieldErrors },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
     }
 
-    const { longitude, latitude, radius, propertyType, minRent, maxRent, ownerType, furnishing, bedrooms, sortBy, limit, offset } = parsed.data;
-    const prisma = await getPrisma();
-
-    const conditions: string[] = [
+    const { longitude, latitude, radius, sortBy, limit, offset, ...filters } = parsed.data;
+    const values: unknown[] = [longitude, latitude, radius];
+    const where = [
       `ST_DWithin(l."location", ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)`,
+      ...filterClauses(filters, values),
     ];
-    const values: (string | number)[] = [longitude, latitude, radius];
-    let paramIndex = 4;
 
-    if (propertyType) {
-      conditions.push(`l."propertyType" = $${paramIndex}::"PropertyType"`);
-      values.push(propertyType);
-      paramIndex++;
-    }
-
-    if (minRent !== undefined) {
-      conditions.push(`l."rent" >= $${paramIndex}`);
-      values.push(minRent);
-      paramIndex++;
-    }
-
-    if (maxRent !== undefined) {
-      conditions.push(`l."rent" <= $${paramIndex}`);
-      values.push(maxRent);
-      paramIndex++;
-    }
-
-    if (ownerType) {
-      conditions.push(`u."ownerType" = $${paramIndex}::"OwnerType"`);
-      values.push(ownerType);
-      paramIndex++;
-    }
-
-    if (furnishing) {
-      conditions.push(`l."furnishing" = $${paramIndex}::"FurnishingStatus"`);
-      values.push(furnishing);
-      paramIndex++;
-    }
-
-    if (bedrooms) {
-      conditions.push(`l."bedrooms" = $${paramIndex}`);
-      values.push(bedrooms);
-      paramIndex++;
-    }
-
-    const orderClause = {
+    const orderBy = {
       distance: "distance ASC",
       price_asc: `l."rent" ASC`,
       price_desc: `l."rent" DESC`,
@@ -67,22 +26,18 @@ export async function GET(request: NextRequest) {
     }[sortBy];
 
     values.push(limit, offset);
-
-    const sql = `
-      SELECT l."id", l."title", l."rent", l."deposit", l."propertyType", l."furnishing",
-             l."bedrooms", l."bathrooms", l."area", l."amenities", l."address", l."images",
-             ST_X(l."location"::geometry) as longitude,
-             ST_Y(l."location"::geometry) as latitude,
-             ST_Distance(l."location", ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) as distance,
-             u."name" as "ownerName", u."ownerType" as "ownerType"
-      FROM listings l
-      JOIN users u ON l."userId" = u."id"
-      WHERE ${conditions.join(" AND ")}
-      ORDER BY ${orderClause}
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `;
-
-    const listings = await prisma.$queryRawUnsafe(sql, ...values);
+    const prisma = await getPrisma();
+    const listings = await prisma.$queryRawUnsafe(
+      `SELECT ${LISTING_COLUMNS}, pulse."areaMedian", pulse."compCount",
+              ST_Distance(l."location", ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) AS distance
+       FROM listings l
+       JOIN users u ON l."userId" = u."id"
+       ${PULSE_JOIN}
+       WHERE ${where.join(" AND ")}
+       ORDER BY ${orderBy}
+       LIMIT $${values.length - 1} OFFSET $${values.length}`,
+      ...values,
+    );
 
     return NextResponse.json({ listings });
   } catch (e) {

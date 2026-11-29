@@ -6,16 +6,19 @@
     "dev": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:migrate": "prisma migrate deploy",
+    "db:demo": "node --env-file=.env scripts/demo-data.mjs",
+    "db:demo:remove": "node --env-file=.env scripts/demo-data.mjs --remove"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
-    "@headlessui/react": "^2.2.7",
-    "@mapbox/search-js-react": "^1.3.0",
     "@neondatabase/serverless": "^1.0.2",
     "@prisma/adapter-neon": "^7.4.2",
     "@prisma/client": "^7.4.0",
     "@radix-ui/react-slider": "^1.3.6",
+    "@turf/helpers": "^7.4.0",
+    "@turf/intersect": "^7.4.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.3.1",
     "mapbox-gl": "^3.14.0",
@@ -24,7 +27,6 @@
     "prisma": "^7.4.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "react-hook-form": "^7.62.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

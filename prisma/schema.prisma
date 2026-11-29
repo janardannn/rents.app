@@ -64,11 +64,25 @@ model Listing {
   amenities    String[]
   availableFrom DateTime?
   address      String
+  // PostGIS point (SRID 4326). Prisma can't model geography natively, so it is
+  // declared Unsupported and read/written through raw SQL in the API routes.
+  location     Unsupported("geography(Point, 4326)")
+
+  // Transit proximity, filled from src/data/metro-stations.ts when a listing is
+  // created (walk time assumes 80 m/min with a 1.3x street-network detour).
+  nearestMetroName     String?
+  nearestMetroDistance Int?
+  nearestMetroWalkTime Int?
+  nearestBusName       String?
+  nearestBusDistance   Int?
+  nearestBusWalkTime   Int?
   images       String[]
   userId       String
   user         User             @relation(fields: [userId], references: [id])
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
+  @@index([location], type: Gist)
+  @@index([userId])
   @@map("listings")
 }

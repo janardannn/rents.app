@@ -1,158 +1,157 @@
 @import "tailwindcss";
 
+/*
+ * rents.app — "Live where your life is"
+ * Dark glass over a living 3D city. Coral is the brand; anchor colours (sky, violet,
+ * lime, teal) belong to the user's places; emerald/amber/rose are rent verdicts only.
+ */
+@theme {
+  --color-coral: #f75c5f;
+  --color-coral-deep: #e0464a;
+  --color-coral-soft: rgb(247 92 95 / 0.14);
+
+  --color-ink: #0c0b0e;
+  --color-ink-2: #141218;
+  --color-ink-3: #1d1a22;
+  --color-ink-4: #2a2630;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+
+  --color-fg: #f4f1ec;
+  --color-fg-2: #bdb7b0;
+  --color-fg-3: #847e78;
+
+  --color-great: #34d399;
+  --color-fair: #fbbf24;
+  --color-high: #fb7185;
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-brand: var(--font-paytone), var(--font-bricolage), sans-serif;
+
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.35s ease-out both;
+  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ping-slow {
+  0% { transform: scale(1); opacity: 0.55; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
 html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
 }
 
 body {
-  font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
-  background-color: #0c0a09;
-  color: #fafaf9;
+  background: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
 }
 
-@theme inline {
-  --color-primary: #f75c5f;
-  --color-primary-dark: #dc2626;
-  --color-primary-light: #fef2f2;
-  --color-surface: #ffffff;
-  --color-background: #fafaf9;
-  --color-background-dark: #0c0a09;
-  --color-border: #e7e5e4;
-  --color-border-subtle: #f5f5f4;
-  --color-text: #1c1917;
-  --color-text-secondary: #78716c;
-  --color-text-muted: #a8a29e;
-  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+::selection {
+  background: rgb(247 92 95 / 0.35);
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #d6d3d1;
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #a8a29e;
-}
-
-/* Mapbox search box styling override */
-.mapboxgl-ctrl-geocoder {
-  width: 100% !important;
-  max-width: 100% !important;
-  box-shadow: none !important;
-  background: #fafaf9 !important;
-  border: 2px solid #e7e5e4 !important;
-  border-radius: 1rem !important;
-  font-family: var(--font-outfit), sans-serif !important;
-  transition: all 0.2s ease !important;
-}
-
-.mapboxgl-ctrl-geocoder:focus-within {
-  border-color: #f75c5f !important;
-  background: #ffffff !important;
-}
-
-.mapboxgl-ctrl-geocoder--input {
-  padding: 0.875rem 2.75rem !important;
-  font-size: 1rem !important;
-  height: auto !important;
-  border-radius: 1rem !important;
-  color: #1c1917 !important;
-}
-
-.mapboxgl-ctrl-geocoder--input::placeholder {
-  color: #a8a29e !important;
-}
-
-.mapboxgl-ctrl-geocoder--icon-search {
-  top: 0.875rem !important;
-  left: 0.875rem !important;
-  fill: #a8a29e !important;
-}
-
-.mapboxgl-ctrl-geocoder--button {
-  top: 0.625rem !important;
-}
-
-.mapboxgl-ctrl-geocoder--suggestion-title {
-  font-size: 0.9375rem !important;
-  color: #1c1917 !important;
-}
-
-.mapboxgl-ctrl-geocoder--suggestion-address {
-  font-size: 0.8125rem !important;
-  color: #78716c !important;
-}
-
-.mapboxgl-ctrl-geocoder--suggestion:hover {
-  background: #fafaf9 !important;
-}
-
-/* Animations */
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(247, 92, 95, 0.3); }
-  50% { box-shadow: 0 0 40px rgba(247, 92, 95, 0.5); }
-}
-
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 3s ease-in-out infinite;
-}
-
-.animate-slide-up {
-  animation: slide-up 0.6s ease-out forwards;
-}
-
-.animate-fade-in {
-  animation: fade-in 0.5s ease-out forwards;
-}
-
-/* Utility */
+/* Frosted panels floating over the map */
 .glass {
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(14 12 17 / 0.88);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid var(--color-line);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 60px -20px rgb(0 0 0 / 0.65);
 }
 
-.glass-light {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+.glass-soft {
+  background: rgb(14 12 17 / 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-line);
 }
 
-.text-gradient {
-  background: linear-gradient(135deg, #f75c5f 0%, #fb923c 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin dark scrollbars inside panels */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+}
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.14); border-radius: 9px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Range inputs (commute minutes) */
+input[type="range"].range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--range-color, var(--color-coral)) var(--range-fill, 50%), rgb(255 255 255 / 0.12) var(--range-fill, 50%));
+  outline: none;
+}
+input[type="range"].range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--range-color, var(--color-coral));
+  cursor: grab;
+}
+input[type="range"].range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--range-color, var(--color-coral));
+  cursor: grab;
+}
+
+/* Mapbox chrome, toned down to sit with the glass UI */
+.mapboxgl-ctrl-attrib.mapboxgl-compact,
+.mapboxgl-ctrl-attrib {
+  background: rgb(12 11 14 / 0.55) !important;
+  color: var(--color-fg-3) !important;
+}
+.mapboxgl-ctrl-attrib a { color: var(--color-fg-2) !important; }
+.mapboxgl-ctrl-logo { opacity: 0.55; }
+
+.mapboxgl-popup.skyline-pop .mapboxgl-popup-content {
+  background: rgb(14 12 17 / 0.92);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-family: var(--font-sans);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+}
+.mapboxgl-popup.skyline-pop .mapboxgl-popup-tip { display: none; }
+
+/* Anchor markers live in the DOM so they can be dragged and labelled */
+.anchor-marker { cursor: grab; }
+.anchor-marker:active { cursor: grabbing; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
