@@ -58,7 +58,11 @@ export default function UserMenu() {
           </div>
           <button
             type="button"
-            onClick={() => signOut({ callbackUrl: "/" })}
+            onClick={async () => {
+              // Stay on this origin: the dev server binds 0.0.0.0, which NextAuth would redirect to.
+              await signOut({ redirect: false });
+              window.location.assign("/");
+            }}
             className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm text-fg-2 transition hover:bg-white/5 hover:text-fg"
           >
             <Icon name="logout" size={16} />
