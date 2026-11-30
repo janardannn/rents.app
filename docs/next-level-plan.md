@@ -79,4 +79,4 @@ a printed city guide / classifieds broadsheet.
 - [x] "New since your last visit" stamps + count.
 
 ### Ship
-- [ ] Production build, smoke test desktop + mobile, README update, push.
+- [x] Production build, smoke test desktop + mobile, README update, push.

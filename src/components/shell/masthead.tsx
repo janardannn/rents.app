@@ -34,15 +34,15 @@ export default function Masthead({
 }) {
   return (
     <header className="relative z-30 shrink-0 border-b-2 border-ink bg-paper">
-      <div className="flex h-[56px] items-center gap-4 px-4 md:px-5">
+      <div className="flex h-[56px] items-center gap-2 px-3 md:gap-4 md:px-5">
         <div className="flex shrink-0 flex-col justify-center">
-          <Logo size={compact ? 22 : 26} />
+          <Logo size={compact ? 24 : 26} withWord={!compact} />
           {!compact && (
             <span className="kicker mt-0.5 text-[9px] text-ink-3">The Bengaluru rent paper · {editionDate()}</span>
           )}
         </div>
 
-        <nav aria-label="Sections" className="ml-2 flex min-w-0 flex-1 items-stretch gap-1 self-stretch overflow-x-auto no-scrollbar md:ml-6">
+        <nav aria-label="Sections" className="ml-0 flex min-w-0 flex-1 items-stretch gap-1 self-stretch overflow-x-auto no-scrollbar md:ml-6">
           {SECTIONS.map(s => {
             const on = s.id === section;
             return (
@@ -51,10 +51,11 @@ export default function Masthead({
                 type="button"
                 onClick={() => onSection(s.id)}
                 aria-current={on ? "page" : undefined}
-                className={`group relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13.5px] font-semibold transition-colors md:px-3 ${on ? "text-ink" : "text-ink-3 hover:text-ink"}`}
+                className={`group relative flex shrink-0 items-center gap-1.5 px-2 text-[13.5px] font-semibold transition-colors md:px-3 ${on ? "text-ink" : "text-ink-3 hover:text-ink"}`}
               >
                 <Icon name={s.icon} size={15} strokeWidth={2} />
-                <span>{s.label}</span>
+                {/* On phones only the active section is labelled, so all four tabs fit. */}
+                <span className={on ? "" : "hidden sm:inline"}>{s.label}</span>
                 {s.id === "shortlist" && shortlistCount > 0 && (
                   <span className="ml-0.5 rounded-[2px] bg-tomato px-1 font-mono text-[10px] leading-4 text-white">{shortlistCount}</span>
                 )}
