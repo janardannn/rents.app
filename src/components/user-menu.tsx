@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { Icon } from "@/components/ui/icon";
+import { Stamp } from "@/components/ui/kit";
 
 export default function UserMenu() {
   const { data: session, status } = useSession();
@@ -18,16 +19,16 @@ export default function UserMenu() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  if (status === "loading") return <div className="glass h-11 w-11 animate-pulse rounded-full" />;
+  if (status === "loading") return <div className="h-9 w-9 animate-pulse rounded-[3px] border-[1.5px] border-rule bg-paper-2" />;
 
   if (!session) {
     const here = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
     return (
       <Link
         href={`/login?callbackUrl=${encodeURIComponent(here)}`}
-        className="glass flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-fg transition hover:border-line-strong"
+        className="press lift-sm inline-flex items-center justify-center gap-1.5 rounded-[3px] border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-paper-2"
       >
-        <Icon name="user" size={16} />
+        <Icon name="user" size={13} strokeWidth={2} />
         Sign in
       </Link>
     );
@@ -43,18 +44,20 @@ export default function UserMenu() {
         onClick={() => setOpen(o => !o)}
         aria-label="Account"
         aria-expanded={open}
-        className={`grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-coral to-[#ff9a7a] font-display text-base font-bold text-white shadow-lg transition ${open ? "ring-2 ring-white/70" : ""}`}
+        className={`press grid h-9 w-9 place-items-center rounded-[3px] border-[1.5px] border-ink bg-tomato font-display text-base font-semibold text-white ${open ? "lift-sm" : ""}`}
       >
         {initial}
       </button>
       {open && (
-        <div className="glass absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl animate-fade">
-          <div className="border-b border-line px-4 py-3.5">
-            <p className="truncate text-sm font-semibold text-fg">{session.user?.name}</p>
-            <p className="mt-0.5 truncate text-xs text-fg-3">{session.user?.email}</p>
-            <span className="mt-2 inline-block rounded-full bg-white/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-fg-2">
-              {role === "OWNER" ? (session.user.ownerType === "BROKER" ? "Broker" : "Owner") : role === "ADMIN" ? "Admin" : "Renter"}
-            </span>
+        <div className="lift absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-[3px] border-[1.5px] border-ink bg-card animate-fade">
+          <div className="border-b border-rule px-4 py-3.5">
+            <p className="truncate font-display text-base font-semibold text-ink">{session.user?.name}</p>
+            <p className="mt-0.5 truncate text-xs text-ink-3">{session.user?.email}</p>
+            <div className="mt-2">
+              <Stamp className="text-ink-2">
+                {role === "OWNER" ? (session.user.ownerType === "BROKER" ? "Broker" : "Owner") : role === "ADMIN" ? "Admin" : "Renter"}
+              </Stamp>
+            </div>
           </div>
           <button
             type="button"
@@ -63,7 +66,7 @@ export default function UserMenu() {
               await signOut({ redirect: false });
               window.location.assign("/");
             }}
-            className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm text-fg-2 transition hover:bg-white/5 hover:text-fg"
+            className="flex w-full items-center gap-2.5 px-4 py-3 text-left text-sm font-medium text-ink-2 transition-colors hover:bg-paper-2 hover:text-ink"
           >
             <Icon name="logout" size={16} />
             Sign out

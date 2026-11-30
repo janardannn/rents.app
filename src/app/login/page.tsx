@@ -4,7 +4,8 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthShell, authInput, safeCallback } from "@/components/auth-shell";
+import { AuthShell, safeCallback } from "@/components/auth-shell";
+import { Button, Field, Spinner, TextInput } from "@/components/ui/kit";
 
 function LoginForm() {
   const router = useRouter();
@@ -35,27 +36,21 @@ function LoginForm() {
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to see owner numbers and list your own place.">
       <form onSubmit={submit} className="space-y-4">
-        {error && <p className="rounded-xl border border-high/30 bg-high/10 px-3.5 py-2.5 text-sm text-high">{error}</p>}
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-fg-2">Email</span>
-          <input name="email" type="email" required autoComplete="email" className={authInput} placeholder="you@example.com" />
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-fg-2">Password</span>
-          <input name="password" type="password" required autoComplete="current-password" className={authInput} />
-        </label>
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-coral py-3 text-sm font-semibold text-white transition hover:bg-coral-deep disabled:opacity-60"
-        >
-          {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+        {error && <p className="rounded-[3px] border-[1.5px] border-tomato bg-card px-3 py-2 text-sm font-medium text-tomato">{error}</p>}
+        <Field label="Email">
+          <TextInput name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
+        </Field>
+        <Field label="Password">
+          <TextInput name="password" type="password" required autoComplete="current-password" />
+        </Field>
+        <Button type="submit" tone="ink" size="lg" disabled={loading} className="mt-2 w-full">
+          {loading && <Spinner size={14} />}
           Sign in
-        </button>
+        </Button>
       </form>
-      <p className="mt-6 text-sm text-fg-3">
+      <p className="mt-6 border-t border-rule pt-4 text-sm text-ink-3">
         New here?{" "}
-        <Link href={`/register?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="font-medium text-fg hover:text-coral">
+        <Link href={`/register?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="font-semibold text-ink ink-link hover:text-tomato">
           Create an account
         </Link>
       </p>

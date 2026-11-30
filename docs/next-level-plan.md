@@ -48,35 +48,35 @@ a printed city guide / classifieds broadsheet.
 - [x] Schema migration 0003: tenant_reports, street_notes (+votes, replies), boards
       (+votes), listing_flags; listing columns allows[], pgGender, waterSource,
       powerBackup. Demo seed for all of it (tagged demo_*), honest "sample data" note.
-- [ ] Design system: tokens (day/night), fonts, ui primitives (Button, Chip, Stamp,
+- [x] Design system: tokens (day/night), fonts, ui primitives (Button, Chip, Stamp,
       Field, SectionHead, Empty), masthead + ticker, section layout shell, mobile sheet.
-- [ ] Restyle existing surfaces: Homes section (anchors, filters, results), listing
+- [x] Restyle existing surfaces: Homes section (anchors, filters, results), listing
       article (drawer), list-your-place, intro, auth pages.
-- [ ] Map restyle: monochrome base, hatched zones, paper wash mask, stamp tags,
+- [x] Map restyle: monochrome base, hatched zones, paper wash mask, stamp tags,
       numeral anchors, theme-aware layers.
 
 ### Know (community)
-- [ ] Tenant Reports API + "Is my rent fair?" check (percentile vs listings+reports,
+- [x] Tenant Reports API + "Is my rent fair?" check (percentile vs listings+reports,
       verdict, one-tap contribute, share text) + Ledger section (feed, locality
       aggregates: median rent, avg hike, deposit-return rate) + map layer.
-- [ ] Street Notes API + Streets section (categories, top/new, upvote, replies for
+- [x] Street Notes API + Streets section (categories, top/new, upvote, replies for
       questions, drop-a-note on map) + map layer.
-- [ ] Listing article: "What neighbours say" (notes ≤600 m, reports ≤1 km: deposit
+- [x] Listing article: "What neighbours say" (notes ≤600 m, reports ≤1 km: deposit
       return %, water rating) + "Still available?" flags (rented / fake / broker).
 
 ### Decide
-- [ ] House rules + practical facts: allows (bachelors, couples, non-veg, pets,
+- [x] House rules + practical facts: allows (bachelors, couples, non-veg, pets,
       visitors), PG gender, water source, power backup → filters, card marks, owner form.
-- [ ] Shortlist (local) + shared board link `?board=CODE` with friends' votes/comments
+- [x] Shortlist (local) + shared board link `?board=CODE` with friends' votes/comments
       + compare table.
-- [ ] Visit day planner: optimized round trip (Mapbox Optimization v1, roundtrip=true,
+- [x] Visit day planner: optimized round trip (Mapbox Optimization v1, roundtrip=true,
       source=first) from an anchor through shortlisted homes, start time, ETAs, route
       on map, WhatsApp each owner with a slot.
-- [ ] Time machine: weekday clock 06:00–23:00 drives depart_at for zones + routes,
+- [x] Time machine: weekday clock 06:00–23:00 drives depart_at for zones + routes,
       map light and paper/blueprint theme; play button; "reach shrinks X% at 6 PM".
-- [ ] True monthly cost (rent + maintenance + utilities + commute ₹) and
+- [x] True monthly cost (rent + maintenance + utilities + commute ₹) and
       negotiation message (data-backed, WhatsApp prefill).
-- [ ] "New since your last visit" stamps + count.
+- [x] "New since your last visit" stamps + count.
 
 ### Ship
 - [ ] Production build, smoke test desktop + mobile, README update, push.

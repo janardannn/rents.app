@@ -29,13 +29,13 @@ export async function POST(request: NextRequest) {
         "propertyType", "furnishing", "bedrooms", "bathrooms", "floor", "totalFloors",
         "area", "amenities", "availableFrom", "address", "location", "images",
         "nearestMetroName", "nearestMetroDistance", "nearestMetroWalkTime",
-        "userId", "createdAt", "updatedAt"
+        "userId", "allows", "pgGender", "waterSource", "powerBackup", "createdAt", "updatedAt"
        ) VALUES (
         gen_random_uuid(), $1, $2, $3, $4, $5,
         $6::"PropertyType", $7::"FurnishingStatus", $8, $9, $10, $11,
         $12, $13, $14, $15, ST_SetSRID(ST_MakePoint($16, $17), 4326)::geography, $18,
         $19, $20, $21,
-        $22, NOW(), NOW()
+        $22, $23, $24, $25, $26, NOW(), NOW()
        )
        RETURNING "id"`,
       d.title,
@@ -60,6 +60,10 @@ export async function POST(request: NextRequest) {
       metro.distance,
       metro.walkMinutes,
       session.user.id,
+      d.allows,
+      d.propertyType === "PG" ? d.pgGender ?? null : null,
+      d.waterSource ?? null,
+      d.powerBackup ?? null,
     );
 
     return NextResponse.json({ id: rows[0].id }, { status: 201 });

@@ -12,7 +12,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       `SELECT ${LISTING_COLUMNS},
               l."description", l."floor", l."totalFloors", l."nearestMetroDistance", l."updatedAt",
               u."id" AS "userId", u."phone" AS "ownerPhone",
-              comps.n, comps.p10, comps.p25, comps.median, comps.p75, comps.p90
+              comps.n, comps.p10, comps.p25, comps.median, comps.p75, comps.p90,
+              (SELECT count(*)::int FROM listing_flags f WHERE f."listingId" = l."id" AND f."kind" = 'RENTED') AS "flagRented",
+              (SELECT count(*)::int FROM listing_flags f WHERE f."listingId" = l."id" AND f."kind" = 'FAKE') AS "flagFake",
+              (SELECT count(*)::int FROM listing_flags f WHERE f."listingId" = l."id" AND f."kind" = 'BROKER') AS "flagBroker"
        FROM listings l
        JOIN users u ON l."userId" = u."id"
        LEFT JOIN LATERAL (
@@ -33,7 +36,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: "Listing not found" }, { status: 404 });
     }
 
-    const { n, p10, p25, median, p75, p90, ownerPhone, ...rest } = rows[0];
+    const { n, p10, p25, median, p75, p90, ownerPhone, flagRented, flagFake, flagBroker, ...rest } = rows[0];
     // Owner phone numbers are only revealed to signed-in users.
     const signedIn = !!session?.user;
     return NextResponse.json({
@@ -41,6 +44,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       areaMedian: median,
       compCount: n,
       comps: { n, p10, p25, median, p75, p90 },
+      flags: { RENTED: flagRented, FAKE: flagFake, BROKER: flagBroker },
       ownerPhone: signedIn ? ownerPhone : null,
       contactLocked: !signedIn && !!ownerPhone,
     });

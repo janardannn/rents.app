@@ -10,11 +10,11 @@ import type { ScoredListing } from "@/lib/life-fit";
 import { METRO_LINE_COLORS, METRO_STATIONS } from "@/data/metro-stations";
 import { shortRupees } from "@/lib/format";
 import { lineSampler, type AreaGeometry, type Bounds, type LngLat } from "@/lib/geo";
-import { Icon, KIND_ICON } from "@/components/ui/icon";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
 
 export type LightPreset = "dawn" | "day" | "dusk" | "night";
+export type Theme = "day" | "night";
 
 export type CameraCommand =
   | { kind: "fly"; center: LngLat; zoom?: number; pitch?: number; bearing?: number; duration?: number; t: number }
@@ -25,7 +25,8 @@ export interface Padding { top: number; right: number; bottom: number; left: num
 interface Props {
   initial: { center: LngLat; zoom: number; pitch: number };
   listings: ScoredListing[];
-  focus: ScoredListing[]; // selected + hovered, drawn above everything and never clustered
+  listingsVisible: boolean;
+  focus: ScoredListing[];
   selectedId: string | null;
   hasAnchors: boolean;
   anchors: Anchor[];
@@ -33,8 +34,13 @@ interface Props {
   lifeZone: AreaGeometry | null;
   routes: Route[];
   skyline: GeoJSON.FeatureCollection | null;
+  notes: GeoJSON.FeatureCollection | null;
+  reports: GeoJSON.FeatureCollection | null;
+  visits: GeoJSON.FeatureCollection | null;
+  focusedFeature: string | null;
   showMetro: boolean;
   light: LightPreset;
+  theme: Theme;
   pitched: boolean;
   spin: boolean;
   camera: CameraCommand | null;
@@ -45,127 +51,195 @@ interface Props {
   onDraftMove: (p: LngLat) => void;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  onFeature: (layer: "notes" | "reports", id: string) => void;
   onAnchorMove: (id: string, p: LngLat) => void;
   onViewChange: (bounds: Bounds, zoom: number) => void;
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
-const LISTING_LAYERS = ["listing-focus", "listing-tags", "listing-dots", "clusters"];
-const MASK_OPACITY: Record<LightPreset, number> = { dawn: 0.4, day: 0.32, dusk: 0.45, night: 0.55 };
+const CLICKABLE = ["listing-focus", "listing-tags", "listing-dots", "clusters", "note-pins", "report-pins"];
 
 // ---------------------------------------------------------------------------------------
-// Canvas-drawn symbols. Map text can't render "₹" (the basemap glyph sets predate it), so
-// price tags and cluster bubbles are drawn on demand via `styleimagemissing`.
+// Print palette per theme (mirrors the CSS tokens; the map can't read CSS variables).
 // ---------------------------------------------------------------------------------------
+const PAL = {
+  day: { paper: "#f3eee4", card: "#fbf8f2", ink: "#1b1916", ink3: "#857d72", tomato: "#e2492f", great: "#1e7a50", fair: "#c98a10", high: "#e2492f" },
+  night: { paper: "#0e1a2b", card: "#152740", ink: "#e6edf7", ink3: "#6f819a", tomato: "#ff6b4a", great: "#3ccf8e", fair: "#f2c14e", high: "#ff6b4a" },
+} as const;
+
+const NOTE_GLYPH: Record<string, { letter: string; color: string }> = {
+  WATER: { letter: "W", color: "#2b59c3" },
+  POWER: { letter: "P", color: "#c98a10" },
+  FLOOD: { letter: "≈", color: "#0f8b8d" },
+  SAFETY: { letter: "S", color: "#7a3fa0" },
+  NOISE: { letter: "N", color: "#857d72" },
+  FOOD: { letter: "F", color: "#b5651d" },
+  GREEN: { letter: "G", color: "#1e7a50" },
+  TRANSIT: { letter: "T", color: "#1b1916" },
+  TIP: { letter: "!", color: "#e2492f" },
+  QUESTION: { letter: "?", color: "#e2492f" },
+};
+const OUTCOME_COLOR: Record<string, string> = { FULL: "#1e7a50", PARTIAL: "#c98a10", NONE: "#e2492f", NOT_YET: "#857d72" };
 
 const DPR = 2;
-let uiFont = "system-ui, sans-serif";
+let monoFont = "ui-monospace, monospace";
+let serifFont = "Georgia, serif";
 
-const VERDICT_DOT: Record<string, string> = { great: "#10b981", fair: "#f59e0b", high: "#f43f5e" };
-
-function tagImage(id: string): ImageData {
-  const [, variant, verdict, label] = id.split("|");
-  const fontPx = (variant === "s" ? 13.5 : 12.5) * DPR;
-  const padX = 9 * DPR;
-  const h = (variant === "s" ? 27 : 24) * DPR;
-  const tip = 5 * DPR;
-  const dot = verdict !== "none" ? 7 * DPR : 0;
-  const gap = dot ? 5 * DPR : 0;
-  const m = 6 * DPR; // margin for the shadow
-
-  const probe = document.createElement("canvas").getContext("2d")!;
-  probe.font = `650 ${fontPx}px ${uiFont}`;
-  const tw = probe.measureText(label).width;
-  const w = Math.ceil(padX * 2 + dot + gap + tw);
-
+function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
-  c.width = w + m * 2;
-  c.height = h + tip + m * 2;
-  const ctx = c.getContext("2d")!;
-  const x = m, y = m, r = h / 2;
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext("2d")!] as const;
+}
 
-  const palette = {
-    n: { bg: "#ffffff", fg: "#141217", stroke: "" },
-    o: { bg: "rgba(28,25,32,0.92)", fg: "#9a948e", stroke: "rgba(255,255,255,0.10)" },
-    s: { bg: "#f75c5f", fg: "#ffffff", stroke: "#ffffff" },
-    h: { bg: "#141217", fg: "#ffffff", stroke: "rgba(255,255,255,0.55)" },
-  }[variant as "n" | "o" | "s" | "h"];
+/** Price stamp: ruled box, mono figure, verdict square, a short leg to the point. */
+function tagImage(id: string): ImageData {
+  const [, theme, variant, verdict, label] = id.split("|") as [string, Theme, "n" | "o" | "s" | "h", string, string];
+  const P = PAL[theme];
+  const fontPx = (variant === "s" ? 12.5 : 11.5) * DPR;
+  const padX = 6 * DPR;
+  const h = (variant === "s" ? 22 : 20) * DPR;
+  const leg = 5 * DPR;
+  const sq = verdict !== "none" ? 6 * DPR : 0;
+  const gap = sq ? 4 * DPR : 0;
+  const sh = variant === "o" ? 0 : 2 * DPR; // hard offset shadow
+  const m = 2 * DPR;
+  const [, probe] = canvas(1, 1);
+  probe.font = `600 ${fontPx}px ${monoFont}`;
+  const w = Math.ceil(padX * 2 + sq + gap + probe.measureText(label).width);
+  const [c, ctx] = canvas(w + sh + m * 2, h + leg + sh + m * 2);
+  const x = m, y = m;
+  const colors = {
+    n: { bg: P.card, fg: P.ink, border: P.ink },
+    o: { bg: theme === "day" ? "rgba(251,248,242,0.8)" : "rgba(21,39,64,0.8)", fg: P.ink3, border: P.ink3 },
+    s: { bg: P.ink, fg: P.card, border: P.ink },
+    h: { bg: P.tomato, fg: "#ffffff", border: P.ink },
+  }[variant];
 
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
-  ctx.lineTo(x + w / 2 + tip, y + h);
-  ctx.lineTo(x + w / 2, y + h + tip);
-  ctx.lineTo(x + w / 2 - tip, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.arc(x + r, y + r, r, Math.PI / 2, (3 * Math.PI) / 2);
-  ctx.closePath();
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 5 * DPR;
-  ctx.shadowOffsetY = 1.5 * DPR;
-  ctx.fillStyle = palette.bg;
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  if (palette.stroke) {
-    ctx.lineWidth = (variant === "s" ? 2 : 1) * DPR;
-    ctx.strokeStyle = palette.stroke;
-    ctx.stroke();
+  if (sh) {
+    ctx.fillStyle = variant === "h" ? P.ink : P.ink;
+    ctx.fillRect(x + sh, y + sh, w, h);
   }
+  // leg
+  ctx.fillStyle = colors.border;
+  ctx.fillRect(x + w / 2 - DPR, y + h, 2 * DPR, leg);
+  // body
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.lineWidth = 1.5 * DPR;
+  ctx.strokeStyle = colors.border;
+  if (variant === "o") ctx.setLineDash([3 * DPR, 2 * DPR]);
+  ctx.strokeRect(x + 0.75 * DPR, y + 0.75 * DPR, w - 1.5 * DPR, h - 1.5 * DPR);
+  ctx.setLineDash([]);
 
   let tx = x + padX;
-  if (dot) {
-    ctx.beginPath();
-    ctx.arc(tx + dot / 2, y + h / 2, dot / 2, 0, Math.PI * 2);
-    ctx.fillStyle = VERDICT_DOT[verdict] ?? "#888";
+  if (sq) {
+    const vc = verdict === "great" ? P.great : verdict === "fair" ? P.fair : P.high;
     ctx.globalAlpha = variant === "o" ? 0.55 : 1;
-    ctx.fill();
+    ctx.fillStyle = vc;
+    ctx.fillRect(tx, y + h / 2 - sq / 2, sq, sq);
     ctx.globalAlpha = 1;
-    if (variant === "s") {
-      ctx.lineWidth = 1.5 * DPR;
-      ctx.strokeStyle = "#fff";
-      ctx.stroke();
-    }
-    tx += dot + gap;
+    tx += sq + gap;
   }
-  ctx.font = `650 ${fontPx}px ${uiFont}`;
+  ctx.font = `600 ${fontPx}px ${monoFont}`;
   ctx.textBaseline = "middle";
-  ctx.fillStyle = palette.fg;
+  ctx.fillStyle = colors.fg;
   ctx.fillText(label, tx, y + h / 2 + 0.5 * DPR);
   return ctx.getImageData(0, 0, c.width, c.height);
 }
 
+/** Cluster seal: count in the serif, cheapest rent underneath. */
 function clusterImage(id: string): ImageData {
-  const [, countS, minS, z] = id.split("|");
+  const [, theme, countS, minS, z] = id.split("|") as [string, Theme, string, string, string];
+  const P = PAL[theme];
   const count = Number(countS);
-  const rad = (17 + Math.min(13, Math.log2(count) * 3)) * DPR;
-  const m = 8 * DPR;
-  const size = Math.ceil(rad * 2 + m * 2);
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  const ctx = c.getContext("2d")!;
-  const cx = size / 2;
-
+  const rad = (16 + Math.min(12, Math.log2(count) * 2.8)) * DPR;
+  const sh = 2.5 * DPR;
+  const size = Math.ceil(rad * 2 + sh + 4 * DPR);
+  const [, ctx] = canvas(size, size);
+  const cx = rad + 2 * DPR;
+  const inZone = z === "z";
+  ctx.beginPath();
+  ctx.arc(cx + sh, cx + sh, rad, 0, Math.PI * 2);
+  ctx.fillStyle = P.ink;
+  ctx.fill();
   ctx.beginPath();
   ctx.arc(cx, cx, rad, 0, Math.PI * 2);
-  ctx.shadowColor = z === "z" ? "rgba(247,92,95,0.55)" : "rgba(0,0,0,0.5)";
-  ctx.shadowBlur = 8 * DPR;
-  ctx.fillStyle = z === "z" ? "#f75c5f" : "rgba(22,20,26,0.92)";
+  ctx.fillStyle = inZone ? P.tomato : P.card;
   ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.lineWidth = 1.5 * DPR;
-  ctx.strokeStyle = z === "z" ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.22)";
+  ctx.lineWidth = 2 * DPR;
+  ctx.strokeStyle = P.ink;
   ctx.stroke();
-
+  ctx.beginPath();
+  ctx.arc(cx, cx, rad - 4 * DPR, 0, Math.PI * 2);
+  ctx.setLineDash([2 * DPR, 2 * DPR]);
+  ctx.lineWidth = 1 * DPR;
+  ctx.strokeStyle = inZone ? "rgba(255,255,255,0.7)" : P.ink3;
+  ctx.stroke();
+  ctx.setLineDash([]);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#fff";
-  ctx.font = `700 ${14 * DPR}px ${uiFont}`;
-  ctx.fillText(String(count), cx, cx - 4.5 * DPR);
-  ctx.font = `500 ${9.5 * DPR}px ${uiFont}`;
-  ctx.fillStyle = z === "z" ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.62)";
+  ctx.fillStyle = inZone ? "#ffffff" : P.ink;
+  ctx.font = `700 ${15 * DPR}px ${serifFont}`;
+  ctx.fillText(String(count), cx, cx - 4 * DPR);
+  ctx.font = `600 ${8.5 * DPR}px ${monoFont}`;
   ctx.fillText(`${shortRupees(Number(minS))}+`, cx, cx + 8 * DPR);
   return ctx.getImageData(0, 0, size, size);
+}
+
+/** Street note: a diamond sticker with a legend letter. */
+function noteImage(id: string): ImageData {
+  const [, theme, cat, big] = id.split("|") as [string, Theme, string, string];
+  const P = PAL[theme];
+  const g = NOTE_GLYPH[cat] ?? NOTE_GLYPH.TIP;
+  const s = (big === "1" ? 13 : 10.5) * DPR;
+  const size = Math.ceil(s * 2 + 6 * DPR);
+  const [, ctx] = canvas(size, size);
+  const cx = size / 2 - DPR;
+  const diamond = (ox: number) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + ox, cx - s + ox);
+    ctx.lineTo(cx + s + ox, cx + ox);
+    ctx.lineTo(cx + ox, cx + s + ox);
+    ctx.lineTo(cx - s + ox, cx + ox);
+    ctx.closePath();
+  };
+  diamond(2 * DPR);
+  ctx.fillStyle = P.ink;
+  ctx.fill();
+  diamond(0);
+  ctx.fillStyle = theme === "night" && g.color === "#1b1916" ? "#8fb3dc" : g.color;
+  ctx.fill();
+  ctx.lineWidth = 1.5 * DPR;
+  ctx.strokeStyle = P.ink;
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${(big === "1" ? 11 : 9) * DPR}px ${monoFont}`;
+  ctx.fillText(g.letter, cx, cx + 0.5 * DPR);
+  return ctx.getImageData(0, 0, size, size);
+}
+
+/** Diagonal risograph hatch for a travel-time zone. */
+function hatchImage(color: string): ImageData {
+  const n = 9 * DPR;
+  const [c, ctx] = canvas(n, n);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4 * DPR;
+  ctx.beginPath();
+  for (const o of [-n, 0, n]) {
+    ctx.moveTo(o, n);
+    ctx.lineTo(o + n, 0);
+  }
+  ctx.stroke();
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
+function tiltFor(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return ((Math.abs(h) % 50) - 25) / 10; // -2.5° … 2.5°
 }
 
 // ---------------------------------------------------------------------------------------
@@ -185,7 +259,7 @@ function listingFC(items: ScoredListing[], hasAnchors: boolean): GeoJSON.Feature
           verdict: l.pulse.verdict ?? "none",
           zone,
           inZoneN: zone === "in" ? 1 : 0,
-          // Lower sorts first and wins label collisions: best fit, then deals.
+          tilt: tiltFor(l.id),
           sortKey: hasAnchors ? (zone === "out" ? 200 : 0) + (100 - (l.fit ?? 0)) : (l.pulse.delta ?? 0) * 100 + 50,
         },
       };
@@ -201,7 +275,7 @@ function zonesFC(anchors: Anchor[], contours: Record<string, Contour[] | undefin
       features.push({
         type: "Feature",
         geometry: c.geometry,
-        properties: { color: ANCHOR_COLORS[i % ANCHOR_COLORS.length], outer: k === cs.length - 1 ? 1 : 0 },
+        properties: { idx: i % ANCHOR_COLORS.length, color: ANCHOR_COLORS[i % ANCHOR_COLORS.length], outer: k === cs.length - 1 ? 1 : 0 },
       }),
     );
   });
@@ -230,6 +304,48 @@ const METRO_FC: GeoJSON.FeatureCollection = {
   })),
 };
 
+function setData(map: mapboxgl.Map, id: string, data: GeoJSON.FeatureCollection) {
+  (map.getSource(id) as mapboxgl.GeoJSONSource | undefined)?.setData(data);
+}
+
+/** Paint/layout values that depend on the theme; reapplied when it flips. */
+function applyTheme(map: mapboxgl.Map, theme: Theme) {
+  const P = PAL[theme];
+  const set = (layer: string, prop: string, value: unknown) => {
+    if (map.getLayer(layer)) map.setPaintProperty(layer, prop as never, value as never);
+  };
+  set("mask", "fill-color", P.paper);
+  set("mask", "fill-opacity", theme === "day" ? 0.62 : 0.58);
+  set("lifezone-line", "line-color", P.ink);
+  set("lifezone-cut", "line-color", P.tomato);
+  set("routes-casing", "line-color", P.paper);
+  set("route-pulse", "circle-color", P.ink);
+  set("route-pulse", "circle-stroke-color", P.paper);
+  set("metro-dots", "circle-stroke-color", P.ink);
+  set("metro-labels", "text-color", P.ink);
+  set("metro-labels", "text-halo-color", P.paper);
+  set("listing-dots", "circle-color", ["case", ["==", ["get", "zone"], "out"], P.ink3, P.ink]);
+  set("listing-dots", "circle-stroke-color", P.paper);
+  set("report-pins", "circle-stroke-color", P.ink);
+  set("visits-line", "line-color", P.ink);
+  set("visits-stops", "circle-color", ["case", ["==", ["get", "order"], 0], P.tomato, P.ink]);
+  set("visits-stops", "circle-stroke-color", P.paper);
+  set("visits-labels", "text-color", ["case", ["==", ["get", "order"], 0], "#ffffff", P.paper]);
+  const img = (prefix: string) => ["concat", prefix, theme, "|"];
+  if (map.getLayer("listing-tags"))
+    map.setLayoutProperty("listing-tags", "icon-image", [
+      "concat", ...img("tag|").slice(1), ["case", ["==", ["get", "zone"], "out"], "o", "n"], "|", ["get", "verdict"], "|", ["get", "label"],
+    ] as never);
+  if (map.getLayer("listing-focus"))
+    map.setLayoutProperty("listing-focus", "icon-image", ["concat", "tag|", theme, "|", ["get", "variant"], "|", ["get", "verdict"], "|", ["get", "label"]] as never);
+  if (map.getLayer("clusters"))
+    map.setLayoutProperty("clusters", "icon-image", [
+      "concat", "cl|", theme, "|", ["to-string", ["get", "point_count"]], "|", ["to-string", ["get", "minRent"]], "|", ["case", [">", ["get", "inZone"], 0], "z", "n"],
+    ] as never);
+  if (map.getLayer("note-pins"))
+    map.setLayoutProperty("note-pins", "icon-image", ["concat", "note|", theme, "|", ["get", "category"], "|", ["case", [">=", ["get", "upvotes"], 15], "1", "0"]] as never);
+}
+
 export default function AtlasMap(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -240,8 +356,11 @@ export default function AtlasMap(props: Props) {
   // ---------- init ----------
   useEffect(() => {
     if (!container.current) return;
-    const fam = getComputedStyle(document.body).getPropertyValue("--font-geist-sans").trim();
-    if (fam) uiFont = `${fam}, system-ui, sans-serif`;
+    const css = getComputedStyle(document.body);
+    const mono = css.getPropertyValue("--font-plex-mono").trim();
+    const serif = css.getPropertyValue("--font-fraunces").trim();
+    if (mono) monoFont = `${mono}, ui-monospace, monospace`;
+    if (serif) serifFont = `${serif}, Georgia, serif`;
 
     const { initial, light } = cb.current;
     const map = new mapboxgl.Map({
@@ -253,7 +372,7 @@ export default function AtlasMap(props: Props) {
       projection: "globe",
       attributionControl: false,
       config: {
-        basemap: { lightPreset: light, showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: true },
+        basemap: { lightPreset: light, theme: "monochrome", showPointOfInterestLabels: false, showTransitLabels: false, show3dObjects: true },
       },
     } as mapboxgl.MapOptions);
     map.addControl(
@@ -267,133 +386,135 @@ export default function AtlasMap(props: Props) {
       if (map.hasImage(id)) return;
       if (id.startsWith("tag|")) map.addImage(id, tagImage(id), { pixelRatio: DPR });
       else if (id.startsWith("cl|")) map.addImage(id, clusterImage(id), { pixelRatio: DPR });
+      else if (id.startsWith("note|")) map.addImage(id, noteImage(id), { pixelRatio: DPR });
     });
 
     map.on("style.load", async () => {
       await document.fonts?.ready;
+      ANCHOR_COLORS.forEach((color, i) => map.addImage(`hatch-${i}`, hatchImage(color), { pixelRatio: DPR }));
 
-      map.addSource("zones", { type: "geojson", data: EMPTY });
-      map.addSource("mask", { type: "geojson", data: EMPTY });
-      map.addSource("skyline", { type: "geojson", data: EMPTY });
+      for (const id of ["zones", "mask", "skyline", "route-pulse", "notes", "reports", "visits", "focus"]) {
+        map.addSource(id, { type: "geojson", data: EMPTY });
+      }
       map.addSource("routes", { type: "geojson", data: EMPTY, lineMetrics: true });
-      map.addSource("route-pulse", { type: "geojson", data: EMPTY });
       map.addSource("metro", { type: "geojson", data: METRO_FC });
       map.addSource("listings", {
         type: "geojson",
         data: EMPTY,
         cluster: true,
         clusterMaxZoom: 12,
-        clusterRadius: 46,
+        clusterRadius: 48,
         clusterProperties: { minRent: ["min", ["get", "rent"]], inZone: ["+", ["get", "inZoneN"]] },
       });
-      map.addSource("focus", { type: "geojson", data: EMPTY });
 
+      const E = { "fill-emissive-strength": 1 };
       map.addLayer({
-        id: "zones-fill", type: "fill", source: "zones", slot: "bottom",
-        paint: { "fill-color": ["get", "color"], "fill-opacity": 0.07, "fill-emissive-strength": 1 },
+        id: "zones-hatch", type: "fill", source: "zones", slot: "bottom", filter: ["==", ["get", "outer"], 1],
+        paint: { "fill-pattern": ["concat", "hatch-", ["to-string", ["get", "idx"]]], "fill-opacity": 0.6, ...E },
       });
       map.addLayer({
         id: "mask", type: "fill", source: "mask", slot: "middle", filter: ["!", ["has", "edge"]],
-        paint: { "fill-color": "#050409", "fill-opacity": MASK_OPACITY[light], "fill-emissive-strength": 1 },
+        paint: { "fill-color": PAL.day.paper, "fill-opacity": 0.62, ...E },
       });
       map.addLayer({
         id: "zones-line", type: "line", source: "zones", slot: "middle",
         paint: {
           "line-color": ["get", "color"],
-          "line-width": ["case", ["==", ["get", "outer"], 1], 1.6, 0.8],
-          "line-opacity": ["case", ["==", ["get", "outer"], 1], 0.85, 0.35],
-          "line-dasharray": [2, 1.5],
+          "line-width": ["case", ["==", ["get", "outer"], 1], 1.8, 0.9],
+          "line-opacity": ["case", ["==", ["get", "outer"], 1], 1, 0.55],
+          "line-dasharray": ["literal", [3, 2]],
           "line-emissive-strength": 1,
         },
       });
       map.addLayer({
-        id: "lifezone-glow", type: "line", source: "mask", slot: "middle", filter: ["has", "edge"],
-        paint: { "line-color": "#f75c5f", "line-width": 9, "line-blur": 7, "line-opacity": 0.55, "line-emissive-strength": 1 },
+        id: "lifezone-line", type: "line", source: "mask", slot: "middle", filter: ["has", "edge"],
+        paint: { "line-color": PAL.day.ink, "line-width": 2.4, "line-emissive-strength": 1 },
       });
       map.addLayer({
-        id: "lifezone-line", type: "line", source: "mask", slot: "middle", filter: ["has", "edge"],
-        paint: { "line-color": "#ffd9d4", "line-width": 1.6, "line-opacity": 0.95, "line-emissive-strength": 1 },
+        id: "lifezone-cut", type: "line", source: "mask", slot: "middle", filter: ["has", "edge"],
+        paint: { "line-color": PAL.day.tomato, "line-width": 1.2, "line-offset": -4, "line-dasharray": ["literal", [1.5, 2]], "line-emissive-strength": 1 },
       });
       map.addLayer({
         id: "skyline", type: "fill-extrusion", source: "skyline", slot: "middle",
         paint: {
-          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "median"], 5000, "#2dd4bf", 9000, "#a3e635", 13000, "#fbbf24", 18000, "#fb923c", 25000, "#f43f5e"],
+          "fill-extrusion-color": ["interpolate", ["linear"], ["get", "median"], 5000, "#0f8b8d", 9000, "#6aa84f", 13000, "#c98a10", 18000, "#d4612a", 25000, "#e2492f"],
           "fill-extrusion-height": ["interpolate", ["linear"], ["get", "median"], 4000, 80, 10000, 700, 20000, 1700, 30000, 2600],
-          "fill-extrusion-opacity": 0.8,
-          "fill-extrusion-emissive-strength": 0.85,
+          "fill-extrusion-opacity": 0.85,
+          "fill-extrusion-emissive-strength": 0.7,
         },
       });
       map.addLayer({
-        id: "routes-glow", type: "line", source: "routes", slot: "middle",
+        id: "routes-casing", type: "line", source: "routes", slot: "middle",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": ["get", "color"], "line-width": 12, "line-blur": 9, "line-opacity": 0.55, "line-trim-offset": [0, 1], "line-emissive-strength": 1 },
+        paint: { "line-color": PAL.day.paper, "line-width": 8, "line-trim-offset": [0, 1], "line-emissive-strength": 1 },
       });
       map.addLayer({
         id: "routes-line", type: "line", source: "routes", slot: "middle",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": ["get", "color"], "line-width": 3.5, "line-trim-offset": [0, 1], "line-emissive-strength": 1 },
+        paint: { "line-color": ["get", "color"], "line-width": 4, "line-trim-offset": [0, 1], "line-emissive-strength": 1 },
       });
       map.addLayer({
-        id: "metro-dots", type: "circle", source: "metro", slot: "top", minzoom: 10,
+        id: "visits-line", type: "line", source: "visits", slot: "middle", filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": PAL.day.ink, "line-width": 3, "line-dasharray": ["literal", [2, 1.2]], "line-emissive-strength": 1 },
+      });
+      map.addLayer({
+        id: "metro-dots", type: "circle", source: "metro", minzoom: 10,
         paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 15, 6],
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 15, 5.5],
           "circle-color": ["get", "color"],
-          "circle-stroke-color": ["case", ["==", ["get", "interchange"], 1], "#ffffff", "rgba(255,255,255,0.85)"],
-          "circle-stroke-width": ["case", ["==", ["get", "interchange"], 1], 2.5, 1.2],
+          "circle-stroke-color": PAL.day.ink,
+          "circle-stroke-width": ["case", ["==", ["get", "interchange"], 1], 2.2, 1.2],
           "circle-emissive-strength": 1,
         },
       });
       map.addLayer({
         id: "metro-labels", type: "symbol", source: "metro", minzoom: 13.2,
         layout: {
-          "text-field": ["get", "name"],
+          "text-field": ["upcase", ["get", "name"]],
           "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"],
-          "text-size": 11,
+          "text-size": 10,
+          "text-letter-spacing": 0.08,
           "text-offset": [0, 1.1],
           "text-anchor": "top",
           "text-optional": true,
         },
-        paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.75)", "text-halo-width": 1.4, "text-emissive-strength": 1 },
+        paint: { "text-color": PAL.day.ink, "text-halo-color": PAL.day.paper, "text-halo-width": 1.6, "text-emissive-strength": 1 },
+      });
+      map.addLayer({
+        id: "report-pins", type: "circle", source: "reports",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3.5, 15, 6.5],
+          "circle-color": ["match", ["get", "outcome"], "FULL", OUTCOME_COLOR.FULL, "PARTIAL", OUTCOME_COLOR.PARTIAL, "NONE", OUTCOME_COLOR.NONE, OUTCOME_COLOR.NOT_YET],
+          "circle-stroke-color": PAL.day.ink,
+          "circle-stroke-width": 1.5,
+          "circle-emissive-strength": 1,
+        },
+      });
+      map.addLayer({
+        id: "note-pins", type: "symbol", source: "notes",
+        layout: { "icon-image": "note|day|TIP|0", "icon-allow-overlap": true, "symbol-sort-key": ["-", 0, ["get", "upvotes"]] },
+        paint: { "icon-emissive-strength": 1 },
       });
       map.addLayer({
         id: "route-pulse", type: "circle", source: "route-pulse",
-        paint: {
-          "circle-radius": 5.5,
-          "circle-color": ["get", "color"],
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 2,
-          "circle-emissive-strength": 1,
-        },
+        paint: { "circle-radius": 5, "circle-color": PAL.day.ink, "circle-stroke-color": PAL.day.paper, "circle-stroke-width": 2, "circle-emissive-strength": 1 },
       });
       map.addLayer({
         id: "listing-dots", type: "circle", source: "listings", filter: ["!", ["has", "point_count"]],
-        paint: {
-          "circle-radius": 3.5,
-          "circle-color": ["case", ["==", ["get", "zone"], "out"], "#57525c", "#ffffff"],
-          "circle-stroke-color": "rgba(0,0,0,0.5)",
-          "circle-stroke-width": 1,
-          "circle-emissive-strength": 1,
-        },
+        paint: { "circle-radius": 3, "circle-color": PAL.day.ink, "circle-stroke-color": PAL.day.paper, "circle-stroke-width": 1, "circle-emissive-strength": 1 },
       });
       map.addLayer({
         id: "clusters", type: "symbol", source: "listings", filter: ["has", "point_count"],
-        layout: {
-          "icon-image": [
-            "concat", "cl|", ["to-string", ["get", "point_count"]], "|", ["to-string", ["get", "minRent"]], "|",
-            ["case", [">", ["get", "inZone"], 0], "z", "n"],
-          ],
-          "icon-allow-overlap": true,
-        },
+        layout: { "icon-image": "cl|day|1|0|n", "icon-allow-overlap": true },
         paint: { "icon-emissive-strength": 1 },
       });
       map.addLayer({
         id: "listing-tags", type: "symbol", source: "listings", filter: ["!", ["has", "point_count"]],
         layout: {
-          "icon-image": [
-            "concat", "tag|", ["case", ["==", ["get", "zone"], "out"], "o", "n"], "|", ["get", "verdict"], "|", ["get", "label"],
-          ],
+          "icon-image": "tag|day|n|none|",
           "icon-anchor": "bottom",
-          "icon-offset": [0, -2],
+          "icon-rotate": ["get", "tilt"],
           "icon-allow-overlap": false,
           "icon-padding": 1,
           "symbol-sort-key": ["get", "sortKey"],
@@ -402,16 +523,25 @@ export default function AtlasMap(props: Props) {
       });
       map.addLayer({
         id: "listing-focus", type: "symbol", source: "focus",
-        layout: {
-          "icon-image": ["concat", "tag|", ["get", "variant"], "|", ["get", "verdict"], "|", ["get", "label"]],
-          "icon-anchor": "bottom",
-          "icon-offset": [0, -2],
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-        },
+        layout: { "icon-image": "tag|day|s|none|", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true },
         paint: { "icon-emissive-strength": 1 },
       });
+      map.addLayer({
+        id: "visits-stops", type: "circle", source: "visits", filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-radius": 11, "circle-color": PAL.day.ink, "circle-stroke-color": PAL.day.paper, "circle-stroke-width": 2, "circle-emissive-strength": 1 },
+      });
+      map.addLayer({
+        id: "visits-labels", type: "symbol", source: "visits", filter: ["==", ["geometry-type"], "Point"],
+        layout: {
+          "text-field": ["case", ["==", ["get", "order"], 0], "S", ["to-string", ["get", "order"]]],
+          "text-font": ["DIN Pro Bold", "Arial Unicode MS Bold"],
+          "text-size": 12,
+          "text-allow-overlap": true,
+        },
+        paint: { "text-color": PAL.day.paper, "text-emissive-strength": 1 },
+      });
 
+      applyTheme(map, cb.current.theme);
       setReady(true);
     });
 
@@ -422,9 +552,11 @@ export default function AtlasMap(props: Props) {
         p.onPick([e.lngLat.lng, e.lngLat.lat]);
         return;
       }
-      const f = map.queryRenderedFeatures(e.point, { layers: LISTING_LAYERS.filter(l => map.getLayer(l)) })[0];
+      const layers = CLICKABLE.filter(l => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
+      const f = layers.length ? map.queryRenderedFeatures(e.point, { layers })[0] : undefined;
       if (!f) return;
-      if (f.layer?.id === "clusters") {
+      const layer = f.layer?.id;
+      if (layer === "clusters") {
         const src = map.getSource("listings") as mapboxgl.GeoJSONSource;
         src.getClusterExpansionZoom(f.properties!.cluster_id, (err, zoom) => {
           if (err || zoom == null) return;
@@ -432,21 +564,24 @@ export default function AtlasMap(props: Props) {
         });
         return;
       }
+      if (layer === "note-pins") return p.onFeature("notes", f.properties!.id);
+      if (layer === "report-pins") return p.onFeature("reports", f.properties!.id);
       if (f.properties?.id) p.onSelect(f.properties.id);
     });
 
     let hovered: string | null = null;
-    const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, className: "skyline-pop", offset: 12 });
+    const popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, className: "paper-pop", offset: 12 });
     map.on("mousemove", e => {
       const p = cb.current;
       if (p.picking) {
         map.getCanvas().style.cursor = "crosshair";
         return;
       }
-      const layers = LISTING_LAYERS.filter(l => map.getLayer(l));
+      const layers = CLICKABLE.filter(l => map.getLayer(l) && map.getLayoutProperty(l, "visibility") !== "none");
       const f = layers.length ? map.queryRenderedFeatures(e.point, { layers })[0] : undefined;
       map.getCanvas().style.cursor = f ? "pointer" : "";
-      const id = f && f.layer?.id !== "clusters" ? (f.properties?.id as string) : null;
+      const lid = f?.layer?.id;
+      const id = f && (lid === "listing-tags" || lid === "listing-dots" || lid === "listing-focus") ? (f.properties?.id as string) : null;
       if (id !== hovered) {
         hovered = id;
         p.onHover(id);
@@ -456,7 +591,7 @@ export default function AtlasMap(props: Props) {
         const { median, n } = hex.properties as { median: number; n: number };
         popup
           .setLngLat(e.lngLat)
-          .setHTML(`<div style="font-size:12px"><b>${shortRupees(median)}</b> / bed / month<div style="opacity:.6;margin-top:2px">median of ${n} listing${n === 1 ? "" : "s"}</div></div>`)
+          .setHTML(`<div style="font-size:12px"><b style="font-family:var(--font-plex-mono)">${shortRupees(median)}</b> per bed / month<div style="opacity:.65;margin-top:2px">median of ${n} listing${n === 1 ? "" : "s"}</div></div>`)
           .addTo(map);
       } else {
         popup.remove();
@@ -472,7 +607,12 @@ export default function AtlasMap(props: Props) {
     map.on("moveend", report);
     map.once("idle", report);
 
+    // The map sits in a flex cell, so follow the container rather than the window.
+    const ro = new ResizeObserver(() => map.resize());
+    ro.observe(container.current);
+
     return () => {
+      ro.disconnect();
       popup.remove();
       map.remove();
       mapRef.current = null;
@@ -483,9 +623,14 @@ export default function AtlasMap(props: Props) {
 
   // ---------- data ----------
   useEffect(() => {
-    if (!ready || !map) return;
-    (map.getSource("listings") as mapboxgl.GeoJSONSource).setData(listingFC(props.listings, props.hasAnchors));
+    if (ready && map) setData(map, "listings", listingFC(props.listings, props.hasAnchors));
   }, [ready, map, props.listings, props.hasAnchors]);
+
+  useEffect(() => {
+    if (!ready || !map) return;
+    const vis = props.listingsVisible ? "visible" : "none";
+    for (const l of ["listing-tags", "listing-dots", "clusters"]) map.setLayoutProperty(l, "visibility", vis);
+  }, [ready, map, props.listingsVisible]);
 
   useEffect(() => {
     if (!ready || !map) return;
@@ -493,22 +638,32 @@ export default function AtlasMap(props: Props) {
     fc.features.forEach(f => {
       f.properties!.variant = f.properties!.id === props.selectedId ? "s" : "h";
     });
-    (map.getSource("focus") as mapboxgl.GeoJSONSource).setData(fc);
+    setData(map, "focus", fc);
   }, [ready, map, props.focus, props.selectedId, props.hasAnchors]);
 
   useEffect(() => {
-    if (!ready || !map) return;
-    (map.getSource("zones") as mapboxgl.GeoJSONSource).setData(zonesFC(props.anchors, props.contours));
+    if (ready && map) setData(map, "zones", zonesFC(props.anchors, props.contours));
   }, [ready, map, props.anchors, props.contours]);
 
   useEffect(() => {
-    if (!ready || !map) return;
-    (map.getSource("mask") as mapboxgl.GeoJSONSource).setData(maskFC(props.lifeZone));
+    if (ready && map) setData(map, "mask", maskFC(props.lifeZone));
   }, [ready, map, props.lifeZone]);
 
   useEffect(() => {
+    if (ready && map) setData(map, "notes", props.notes ?? EMPTY);
+  }, [ready, map, props.notes]);
+
+  useEffect(() => {
+    if (ready && map) setData(map, "reports", props.reports ?? EMPTY);
+  }, [ready, map, props.reports]);
+
+  useEffect(() => {
+    if (ready && map) setData(map, "visits", props.visits ?? EMPTY);
+  }, [ready, map, props.visits]);
+
+  useEffect(() => {
     if (!ready || !map) return;
-    (map.getSource("skyline") as mapboxgl.GeoJSONSource).setData(props.skyline ?? EMPTY);
+    setData(map, "skyline", props.skyline ?? EMPTY);
     if (props.skyline && map.getPitch() < 40) map.easeTo({ pitch: 58, duration: 900 });
   }, [ready, map, props.skyline]);
 
@@ -519,47 +674,44 @@ export default function AtlasMap(props: Props) {
   }, [ready, map, props.showMetro]);
 
   useEffect(() => {
-    if (!ready || !map) return;
-    map.setConfigProperty("basemap", "lightPreset", props.light);
-    map.setPaintProperty("mask", "fill-opacity", MASK_OPACITY[props.light]);
+    if (ready && map) map.setConfigProperty("basemap", "lightPreset", props.light);
   }, [ready, map, props.light]);
 
   useEffect(() => {
+    if (ready && map) applyTheme(map, props.theme);
+  }, [ready, map, props.theme]);
+
+  useEffect(() => {
     if (!map) return;
-    map.easeTo({ pitch: props.pitched ? 58 : 0, duration: 700 });
+    map.easeTo({ pitch: props.pitched ? 55 : 0, duration: 700 });
   }, [map, props.pitched]);
 
-  // ---------- routes: draw-on, then a dot travels each commute on a loop ----------
+  // ---------- routes: draw on, then a dot rides each commute on a loop ----------
   useEffect(() => {
     if (!ready || !map) return;
     const routes = props.routes;
     const color = (id: string) => ANCHOR_COLORS[Math.max(0, props.anchors.findIndex(a => a.id === id)) % ANCHOR_COLORS.length];
-    (map.getSource("routes") as mapboxgl.GeoJSONSource).setData({
+    setData(map, "routes", {
       type: "FeatureCollection",
       features: routes.map(r => ({ type: "Feature", geometry: { type: "LineString", coordinates: r.coords }, properties: { color: color(r.anchorId) } })),
     });
-    const pulseSrc = map.getSource("route-pulse") as mapboxgl.GeoJSONSource;
     if (!routes.length) {
-      pulseSrc.setData(EMPTY);
+      setData(map, "route-pulse", EMPTY);
       return;
     }
-    const samplers = routes.map(r => ({ at: lineSampler(r.coords), period: Math.min(7000, Math.max(2600, r.minutes * 180)), color: color(r.anchorId) }));
+    const samplers = routes.map(r => ({ at: lineSampler(r.coords), period: Math.min(7000, Math.max(2600, r.minutes * 180)) }));
     const start = performance.now();
     let raf = 0;
     const frame = (now: number) => {
       const t = now - start;
-      const draw = Math.min(1, t / 1100);
+      const draw = Math.min(1, t / 1000);
       const eased = 1 - Math.pow(1 - draw, 3);
       map.setPaintProperty("routes-line", "line-trim-offset", [eased, 1]);
-      map.setPaintProperty("routes-glow", "line-trim-offset", [eased, 1]);
+      map.setPaintProperty("routes-casing", "line-trim-offset", [eased, 1]);
       if (draw >= 1) {
-        pulseSrc.setData({
+        setData(map, "route-pulse", {
           type: "FeatureCollection",
-          features: samplers.map((s, i) => ({
-            type: "Feature",
-            geometry: { type: "Point", coordinates: s.at(((t - 1100) / s.period + i * 0.17) % 1) },
-            properties: { color: s.color },
-          })),
+          features: samplers.map((s, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: s.at(((t - 1000) / s.period + i * 0.17) % 1) }, properties: {} })),
         });
       }
       raf = requestAnimationFrame(frame);
@@ -584,16 +736,12 @@ export default function AtlasMap(props: Props) {
         essential: true,
       });
     } else {
-      map.fitBounds(
-        [[cmd.bounds[0], cmd.bounds[1]], [cmd.bounds[2], cmd.bounds[3]]],
-        { padding, maxZoom: cmd.maxZoom ?? 14.5, duration: 1600, pitch: map.getPitch() },
-      );
+      map.fitBounds([[cmd.bounds[0], cmd.bounds[1]], [cmd.bounds[2], cmd.bounds[3]]], { padding, maxZoom: cmd.maxZoom ?? 14.5, duration: 1500, pitch: map.getPitch() });
     }
-    // Padding is read at command time only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, props.camera]);
 
-  // ---------- idle globe spin on the intro ----------
+  // ---------- idle globe spin on the front page ----------
   useEffect(() => {
     if (!map || !props.spin) return;
     let stop = false;
@@ -624,7 +772,7 @@ export default function AtlasMap(props: Props) {
     };
   }, [map, props.spin]);
 
-  // ---------- DOM markers: anchors (draggable) and the owner's draft pin ----------
+  // ---------- DOM markers: anchors (draggable numerals) and the owner's draft pin ----------
   const anchorMarkers = useRef(new Map<string, { marker: mapboxgl.Marker; el: HTMLDivElement }>());
   const [anchorEls, setAnchorEls] = useState<Record<string, HTMLDivElement>>({});
 
@@ -647,7 +795,7 @@ export default function AtlasMap(props: Props) {
       }
       const el = document.createElement("div");
       el.className = "anchor-marker";
-      const marker = new mapboxgl.Marker({ element: el, draggable: true, anchor: "center" }).setLngLat([a.lng, a.lat]).addTo(map);
+      const marker = new mapboxgl.Marker({ element: el, draggable: true, anchor: "top" }).setLngLat([a.lng, a.lat]).addTo(map);
       marker.on("dragend", () => {
         const ll = marker.getLngLat();
         cb.current.onAnchorMove(a.id, [ll.lng, ll.lat]);
@@ -693,15 +841,14 @@ export default function AtlasMap(props: Props) {
         if (!el) return null;
         const color = ANCHOR_COLORS[i % ANCHOR_COLORS.length];
         return createPortal(
-          <div className="relative flex flex-col items-center" title="Drag to move">
-            <span className="absolute top-0 h-10 w-10 rounded-full animate-ping-slow" style={{ background: color }} />
+          <div className="flex -translate-y-[17px] flex-col items-center" title="Drag to move">
             <span
-              className="relative grid h-10 w-10 place-items-center rounded-full text-ink shadow-[0_6px_18px_rgba(0,0,0,0.5)] ring-[3px] ring-white"
-              style={{ background: color }}
+              className="grid h-[34px] w-[34px] place-items-center rounded-full border-2 border-ink font-display text-[17px] font-bold text-white"
+              style={{ background: color, boxShadow: "2px 2px 0 var(--color-ink)" }}
             >
-              <Icon name={KIND_ICON[a.kind]} size={19} strokeWidth={2.2} />
+              {i + 1}
             </span>
-            <span className="mt-1.5 max-w-[140px] truncate rounded-full bg-ink/85 px-2 py-0.5 text-[11px] font-semibold text-fg backdrop-blur">
+            <span className="mt-1.5 max-w-[150px] truncate border-[1.5px] border-ink bg-card px-1.5 py-[1px] font-mono text-[10px] font-semibold uppercase tracking-wide text-ink">
               {a.label}
             </span>
           </div>,
@@ -712,11 +859,11 @@ export default function AtlasMap(props: Props) {
       {draftEl &&
         createPortal(
           <div className="flex flex-col items-center" title="Drag to adjust">
-            <span className="rounded-full bg-coral px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg">Your place</span>
-            <span className="h-3 w-[3px] bg-coral" />
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-coral text-white ring-4 ring-white/90 shadow-xl">
-              <Icon name="home" size={18} strokeWidth={2.3} />
+            <span className="border-[1.5px] border-ink bg-tomato px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white" style={{ boxShadow: "2px 2px 0 var(--color-ink)" }}>
+              Your place
             </span>
+            <span className="h-4 w-[2px] bg-ink" />
+            <span className="h-2.5 w-2.5 rotate-45 border-2 border-ink bg-tomato" />
           </div>,
           draftEl,
         )}

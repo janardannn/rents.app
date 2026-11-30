@@ -1,21 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist, Geist_Mono, Paytone_One } from "next/font/google";
+import { Fraunces, IBM_Plex_Mono, Schibsted_Grotesk } from "next/font/google";
 import SessionProvider from "@/components/session-provider";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], display: "swap" });
-const paytone = Paytone_One({ variable: "--font-paytone", subsets: ["latin"], weight: "400", display: "swap" });
+const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"], display: "swap" });
+const schibsted = Schibsted_Grotesk({ variable: "--font-schibsted", subsets: ["latin"], display: "swap" });
+const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "rents.app — live where your life is",
+  title: "rents.app — the Bengaluru rent paper",
   description:
-    "Pin the places your days revolve around. rents.app maps every PG, flat and shared room in Bengaluru by real travel time, traffic included, and tells you whether the rent is fair.",
+    "Find a home by the places your life happens, see what renters really pay and whether landlords return deposits, and read what the neighbours know. Built by Bengaluru renters.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0b0e",
+  themeColor: "#f3eee4",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -23,8 +22,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${paytone.variable} antialiased`}>
+    <html lang="en" data-theme="day" suppressHydrationWarning>
+      <body className={`${fraunces.variable} ${schibsted.variable} ${plexMono.variable} antialiased`}>
         <SessionProvider>{children}</SessionProvider>
       </body>
     </html>

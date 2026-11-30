@@ -3,33 +3,31 @@
 import { useEffect, useState } from "react";
 import type { Anchor, AnchorKind, Frequency, TravelMode } from "@/lib/anchors";
 import { FREQ_META, KIND_META, MODE_META } from "@/lib/anchors";
-import { Icon, KIND_ICON, MODE_ICON } from "@/components/ui/icon";
+import { Icon, KIND_ICON, MODE_ICON, type IconName } from "@/components/ui/icon";
 import PlaceSearch, { type PickedPlace } from "./place-search";
 
 function Segmented<T extends string>({
   value,
   options,
   onChange,
-  color,
 }: {
   value: T;
-  options: { value: T; label: string; icon?: Parameters<typeof Icon>[0]["name"] }[];
+  options: { value: T; label: string; icon?: IconName }[];
   onChange: (v: T) => void;
-  color: string;
 }) {
   return (
-    <div className="flex rounded-xl bg-white/5 p-1">
-      {options.map(o => {
+    <div className="flex border-[1.5px] border-ink">
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
           <button
             key={o.value}
             type="button"
             onClick={() => onChange(o.value)}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition ${on ? "text-ink shadow" : "text-fg-2 hover:text-fg"}`}
-            style={on ? { background: color } : undefined}
+            aria-pressed={on}
+            className={`flex flex-1 items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-semibold transition-colors ${i ? "border-l-[1.5px] border-ink" : ""} ${on ? "bg-ink text-paper" : "bg-card text-ink-2 hover:text-ink"}`}
           >
-            {o.icon && <Icon name={o.icon} size={14} />}
+            {o.icon && <Icon name={o.icon} size={13} strokeWidth={2} />}
             {o.label}
           </button>
         );
@@ -40,14 +38,15 @@ function Segmented<T extends string>({
 
 export function AnchorCard({
   anchor,
+  index,
   color,
   reachable,
   onChange,
   onRemove,
 }: {
   anchor: Anchor;
+  index: number;
   color: string;
-  /** Homes inside this anchor's limit, of those loaded. */
   reachable: number | null;
   onChange: (patch: Partial<Anchor>) => void;
   onRemove: () => void;
@@ -64,43 +63,47 @@ export function AnchorCard({
   }, [mins]);
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-line bg-white/[0.03] transition hover:border-line-strong">
-      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
-      <button type="button" onClick={() => setOpen(o => !o)} className="flex w-full items-center gap-3 py-3 pl-4 pr-3 text-left">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink" style={{ background: color }}>
-          <Icon name={KIND_ICON[anchor.kind]} size={17} strokeWidth={2.2} />
+    <div className="border-b border-rule">
+      <button type="button" onClick={() => setOpen(o => !o)} className="flex w-full items-center gap-3 py-3 text-left">
+        <span
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-ink font-display text-[15px] font-bold text-white"
+          style={{ background: color, boxShadow: "2px 2px 0 var(--color-ink)" }}
+        >
+          {index + 1}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-fg">{anchor.label}</span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-3">
-            <Icon name={MODE_ICON[anchor.mode]} size={13} />
-            <span className="tabular">≤ {mins} min</span>
-            <span>·</span>
-            <span className="truncate">{FREQ_META[anchor.freq].label.toLowerCase()}</span>
+          <span className="flex items-center gap-1.5">
+            <Icon name={KIND_ICON[anchor.kind]} size={13} className="shrink-0 text-ink-3" />
+            <span className="truncate font-display text-[16px] font-semibold leading-tight">{anchor.label}</span>
+          </span>
+          <span className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-ink-3">
+            <Icon name={MODE_ICON[anchor.mode]} size={12} />
+            ≤{mins}m · {FREQ_META[anchor.freq].label.toLowerCase()}
           </span>
         </span>
         {reachable !== null && (
-          <span className="shrink-0 rounded-full bg-white/5 px-2 py-0.5 text-[11px] tabular text-fg-2" title="Homes within this limit">
-            {reachable}
+          <span className="shrink-0 text-right">
+            <span className="block font-mono text-sm font-semibold tabular">{reachable}</span>
+            <span className="kicker block text-[9px] text-ink-3">homes</span>
           </span>
         )}
-        <Icon name={open ? "up" : "down"} size={16} className="shrink-0 text-fg-3" />
+        <Icon name={open ? "up" : "down"} size={15} className="shrink-0 text-ink-3" />
       </button>
 
       {open && (
-        <div className="space-y-3.5 border-t border-line px-4 pb-4 pt-3.5 animate-fade">
+        <div className="space-y-3.5 pb-4 pl-11 animate-fade">
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-fg-3">Name</span>
+            <span className="kicker mb-1 block text-ink-3">Name</span>
             <input
               value={anchor.label}
               onChange={e => onChange({ label: e.target.value.slice(0, 40) })}
-              className="w-full rounded-xl border border-line bg-ink-2 px-3 py-2 text-sm text-fg outline-none focus:border-line-strong"
+              className="w-full border-[1.5px] border-rule bg-card px-2.5 py-1.5 text-sm outline-none focus:border-ink"
             />
           </label>
           <div>
             <div className="mb-2 flex items-baseline justify-between">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-fg-3">Longest trip you&apos;ll accept</span>
-              <span className="font-display text-lg font-semibold tabular text-fg">{mins} min</span>
+              <span className="kicker text-ink-3">Longest trip you&apos;d accept</span>
+              <span className="font-mono text-base font-semibold tabular">{mins} min</span>
             </div>
             <input
               type="range"
@@ -115,20 +118,18 @@ export function AnchorCard({
             />
           </div>
           <div>
-            <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-fg-3">Getting there</span>
+            <span className="kicker mb-1.5 block text-ink-3">Getting there</span>
             <Segmented<TravelMode>
               value={anchor.mode}
-              color={color}
               onChange={mode => onChange({ mode })}
               options={(Object.keys(MODE_META) as TravelMode[]).map(m => ({ value: m, label: MODE_META[m].label, icon: MODE_ICON[m] }))}
             />
-            {anchor.mode === "drive" && <p className="mt-1.5 text-[11px] text-fg-3">Measured in typical weekday 9 AM traffic, not empty roads.</p>}
+            {anchor.mode === "drive" && <p className="mt-1.5 text-[11px] text-ink-3">Measured in real traffic at the weekday clock&apos;s time.</p>}
           </div>
           <div>
-            <span className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-fg-3">How often</span>
+            <span className="kicker mb-1.5 block text-ink-3">How often</span>
             <Segmented<Frequency>
               value={anchor.freq}
-              color={color}
               onChange={freq => onChange({ freq })}
               options={[
                 { value: "daily", label: "Weekdays" },
@@ -137,9 +138,9 @@ export function AnchorCard({
               ]}
             />
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] text-fg-3">Drag the pin on the map to move it.</span>
-            <button type="button" onClick={onRemove} className="rounded-lg px-2 py-1 text-xs font-medium text-high hover:bg-high/10">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-ink-3">Drag its numbered pin on the map to move it.</span>
+            <button type="button" onClick={onRemove} className="text-xs font-semibold text-tomato hover:underline">
               Remove
             </button>
           </div>
@@ -166,28 +167,29 @@ export function AnchorEditor({
 }) {
   const [kind, setKind] = useState<AnchorKind>(defaultKind);
   return (
-    <div className="space-y-3 rounded-2xl border border-coral/30 bg-coral/[0.06] p-3.5 animate-rise">
+    <div className="my-3 space-y-3 border-[1.5px] border-dashed border-ink bg-card p-3 animate-rise">
       <div className="flex flex-wrap gap-1.5">
         {KIND_ORDER.map(k => (
           <button
             key={k}
             type="button"
             onClick={() => setKind(k)}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${k === kind ? "border-coral bg-coral text-white" : "border-line text-fg-2 hover:border-line-strong hover:text-fg"}`}
+            aria-pressed={k === kind}
+            className={`flex items-center gap-1.5 border px-2 py-1 text-xs font-semibold transition-colors ${k === kind ? "border-ink bg-ink text-paper" : "border-rule text-ink-2 hover:border-ink hover:text-ink"}`}
           >
-            <Icon name={KIND_ICON[k]} size={13} />
+            <Icon name={KIND_ICON[k]} size={12} />
             {KIND_META[k].label}
           </button>
         ))}
       </div>
       <PlaceSearch key={kind} autoFocus placeholder={`${KIND_META[kind].prompt}: search a name or area`} onPick={p => onPlace(kind, p)} />
       <div className="flex items-center justify-between">
-        <button type="button" onClick={() => onPickOnMap(kind)} className="flex items-center gap-1.5 text-xs font-medium text-fg-2 hover:text-fg">
+        <button type="button" onClick={() => onPickOnMap(kind)} className="flex items-center gap-1.5 text-xs font-semibold text-ink-2 hover:text-ink">
           <Icon name="target" size={14} />
           Or click it on the map
         </button>
         {canCancel && (
-          <button type="button" onClick={onCancel} className="text-xs text-fg-3 hover:text-fg">
+          <button type="button" onClick={onCancel} className="text-xs text-ink-3 hover:text-ink">
             Cancel
           </button>
         )}

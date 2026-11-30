@@ -15,6 +15,14 @@ export interface ListingResult {
   bathrooms: number | null;
   area: number | null;
   amenities: string[];
+  /** House rules: subset of bachelors | couples | non_veg | pets | visitors. */
+  allows: string[];
+  /** PG only: MALE | FEMALE | ANY. */
+  pgGender: string | null;
+  /** CAUVERY | BOREWELL | TANKER | MIXED. */
+  waterSource: string | null;
+  /** FULL | PARTIAL | NONE. */
+  powerBackup: string | null;
   address: string;
   images: string[];
   longitude: number;
@@ -50,4 +58,6 @@ export interface ListingDetail extends ListingResult {
   ownerPhone: string | null;
   contactLocked: boolean;
   comps: RentComps;
+  /** Renter reports by kind. */
+  flags: { RENTED: number; FAKE: number; BROKER: number };
 }

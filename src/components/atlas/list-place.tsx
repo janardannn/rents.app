@@ -9,6 +9,7 @@ import { rentPulse, VERDICT_META } from "@/lib/life-fit";
 import { rupees, shortRupees } from "@/lib/format";
 import type { Furnishing, PropertyType } from "@/types/listing";
 import { Icon } from "@/components/ui/icon";
+import { Button, Chip, Field, Kicker, Spinner, TextArea, TextInput, fieldClass } from "@/components/ui/kit";
 
 const AMENITIES: Record<PropertyType, string[]> = {
   FLAT: ["Lift", "Power Backup", "Covered Parking", "Security", "Gym", "Swimming Pool", "Gated Society", "Balcony", "Piped Gas", "Water Purifier", "CCTV", "Pet Friendly"],
@@ -24,18 +25,18 @@ interface AreaStats {
   metro: { name: string; walkMinutes: number; distance: number };
 }
 
-const input = "w-full rounded-xl border border-line bg-ink-2 px-3 py-2.5 text-sm text-fg outline-none transition placeholder:text-fg-3 focus:border-coral/60";
-const labelCls = "mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-fg-3";
+const labelCls = "kicker mb-1.5 block text-ink-3";
 
-function Field({ label, error, children, className = "" }: { label: string; error?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <label className={`block ${className}`}>
-      <span className={labelCls}>{label}</span>
-      {children}
-      {error && <span className="mt-1 block text-xs text-high">{error}</span>}
-    </label>
-  );
-}
+const ALLOWS: [string, string][] = [
+  ["bachelors", "Bachelors"],
+  ["couples", "Couples"],
+  ["non_veg", "Non-veg"],
+  ["pets", "Pets"],
+  ["visitors", "Visitors"],
+];
+const WATER: [string, string][] = [["CAUVERY", "Cauvery"], ["BOREWELL", "Borewell"], ["TANKER", "Tanker"], ["MIXED", "Mixed"]];
+const POWER: [string, string][] = [["FULL", "Full"], ["PARTIAL", "Partial"], ["NONE", "None"]];
+const PG_GENDER: [string, string][] = [["MALE", "Men"], ["FEMALE", "Women"], ["ANY", "Any"]];
 
 export default function ListPlace({
   pin,
@@ -57,6 +58,10 @@ export default function ListPlace({
     furnishing: "SEMI_FURNISHED" as Furnishing, availableFrom: "", images: "", description: "", address: "",
   });
   const [amenities, setAmenities] = useState<string[]>([]);
+  const [allows, setAllows] = useState<string[]>([]);
+  const [pgGender, setPgGender] = useState<string | null>(null);
+  const [waterSource, setWaterSource] = useState<string | null>(null);
+  const [powerBackup, setPowerBackup] = useState<string | null>(null);
   const [place, setPlace] = useState<string>("");
   const [stats, setStats] = useState<AreaStats | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -131,6 +136,10 @@ export default function ListPlace({
       totalFloors: num(form.totalFloors),
       area: num(form.area),
       amenities,
+      allows,
+      pgGender: type === "PG" ? pgGender ?? undefined : undefined,
+      waterSource: waterSource ?? undefined,
+      powerBackup: powerBackup ?? undefined,
       availableFrom: form.availableFrom ? new Date(form.availableFrom).toISOString() : undefined,
       address: form.address.trim(),
       longitude: pin[0],
@@ -162,76 +171,76 @@ export default function ListPlace({
   const role = session?.user?.role;
 
   return (
-    <aside className="glass fixed inset-0 z-40 flex flex-col overflow-hidden md:inset-auto md:bottom-4 md:right-4 md:top-4 md:w-[440px] md:rounded-[28px] animate-rise">
-      <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+    <aside className="fixed inset-0 z-40 flex flex-col overflow-hidden border-l-2 border-ink bg-paper text-ink md:absolute md:inset-y-0 md:left-auto md:right-0 md:w-[440px] animate-rise">
+      <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-rule-strong bg-paper px-5 py-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral">For owners and brokers</p>
-          <h2 className="font-display text-2xl font-semibold">List your place</h2>
+          <Kicker>For owners and brokers</Kicker>
+          <h2 className="mt-0.5 font-display text-[28px] font-semibold leading-[1.05] tracking-[-0.015em]">List your place</h2>
         </div>
-        <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white/8 hover:bg-white/15">
-          <Icon name="x" size={17} />
+        <button onClick={onClose} aria-label="Close" className="press grid h-9 w-9 shrink-0 place-items-center rounded-[3px] border-[1.5px] border-ink bg-card hover:bg-paper-2">
+          <Icon name="x" size={16} />
         </button>
       </header>
 
       <div className="flex-1 overflow-y-auto scroll-thin">
         {status === "loading" ? (
           <div className="grid h-40 place-items-center">
-            <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-white/10 border-t-coral" />
+            <Spinner size={28} />
           </div>
         ) : !session ? (
           <div className="p-6">
             <p className="font-display text-xl font-semibold">Sign in to list a place</p>
-            <p className="mt-1.5 text-sm text-fg-2">Renters reach you on WhatsApp or by phone. We only show your number to signed-in renters.</p>
+            <p className="mt-1.5 text-sm text-ink-2">Renters reach you on WhatsApp or by phone. We only show your number to signed-in renters.</p>
             <div className="mt-5 flex gap-2">
-              <Link href={`/login?callbackUrl=${encodeURIComponent("/?list=1")}`} className="rounded-full bg-coral px-5 py-2.5 text-sm font-semibold text-white hover:bg-coral-deep">
+              <Link href={`/login?callbackUrl=${encodeURIComponent("/?list=1")}`} className="press lift-sm rounded-[3px] border-[1.5px] border-ink bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-2">
                 Sign in
               </Link>
-              <Link href={`/register?host=1&callbackUrl=${encodeURIComponent("/?list=1")}`} className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold hover:bg-white/15">
+              <Link href={`/register?host=1&callbackUrl=${encodeURIComponent("/?list=1")}`} className="press lift-sm rounded-[3px] border-[1.5px] border-ink bg-card px-4 py-2 text-sm font-semibold hover:bg-paper-2">
                 Create an account
               </Link>
             </div>
           </div>
         ) : role === "ADMIN" ? (
-          <p className="p-6 text-sm text-fg-2">Admin accounts can&apos;t list places. Sign in with an owner account.</p>
+          <p className="p-6 text-sm text-ink-2">Admin accounts can&apos;t list places. Sign in with an owner account.</p>
         ) : role !== "OWNER" ? (
           <div className="p-6">
             <p className="font-display text-xl font-semibold">Are you the owner or a broker?</p>
-            <p className="mt-1.5 text-sm text-fg-2">Renters can filter for owner-listed homes to avoid brokerage, so pick honestly.</p>
+            <p className="mt-1.5 text-sm text-ink-2">Renters can filter for owner-listed homes to avoid brokerage, so pick honestly.</p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               {([["INDIVIDUAL", "I own it", "home"], ["BROKER", "I'm a broker", "briefcase"]] as const).map(([v, label, icon]) => (
                 <button
                   key={v}
                   disabled={hosting}
                   onClick={() => becomeHost(v)}
-                  className="flex flex-col items-start gap-3 rounded-2xl border border-line p-4 text-left transition hover:border-coral/60 hover:bg-coral/5 disabled:opacity-50"
+                  className="press flex flex-col items-start gap-3 rounded-[3px] border-[1.5px] border-ink bg-card p-4 text-left transition-colors hover:bg-paper-2 disabled:opacity-50"
                 >
-                  <Icon name={icon} size={20} className="text-coral" />
+                  <Icon name={icon} size={20} className="text-tomato" />
                   <span className="text-sm font-semibold">{label}</span>
                 </button>
               ))}
             </div>
-            {hostError && <p className="mt-3 text-sm text-high">{hostError}</p>}
+            {hostError && <p className="mt-3 text-sm font-medium text-tomato">{hostError}</p>}
           </div>
         ) : !pin ? (
           <div className="p-6">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-coral/15 text-coral">
-              <Icon name="target" size={26} />
+            <div className="grid h-12 w-12 place-items-center rounded-[3px] border-[1.5px] border-ink bg-card text-tomato">
+              <Icon name="target" size={24} />
             </div>
             <p className="mt-4 font-display text-xl font-semibold">Drop a pin on your building</p>
-            <p className="mt-1.5 text-sm text-fg-2">
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-2">
               Click the map where the place is. Zoom in for accuracy; you can drag the pin afterwards. We&apos;ll fill in the address,
               the nearest metro, and what similar homes around it rent for.
             </p>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5 p-5" noValidate>
-            <div className="rounded-2xl border border-line bg-white/[0.03] p-3.5">
+            <div className="rounded-[3px] border border-rule bg-card p-3.5">
               <div className="flex items-start gap-3">
-                <Icon name="pin" size={18} className="mt-0.5 shrink-0 text-coral" />
+                <Icon name="pin" size={18} className="mt-0.5 shrink-0 text-tomato" />
                 <div className="min-w-0 text-sm">
-                  <div className="font-medium">{place || "Pinned location"}</div>
+                  <div className="font-semibold">{place || "Pinned location"}</div>
                   {stats?.metro && (
-                    <div className="mt-0.5 text-xs text-fg-3">
+                    <div className="mt-0.5 text-xs text-ink-3">
                       {stats.metro.walkMinutes <= 25
                         ? `${stats.metro.walkMinutes} min walk to ${stats.metro.name} metro`
                         : `${(stats.metro.distance / 1000).toFixed(1)} km to ${stats.metro.name} metro`}{" "}
@@ -246,17 +255,17 @@ export default function ListPlace({
               <span className={labelCls}>What are you listing?</span>
               <div className="grid grid-cols-3 gap-1.5">
                 {([["FLAT", "Whole flat"], ["PG", "PG bed"], ["SHARED", "Shared room"]] as [PropertyType, string][]).map(([v, l]) => (
-                  <button
+                  <Chip
                     key={v}
-                    type="button"
+                    on={type === v}
                     onClick={() => {
                       setType(v);
                       setAmenities([]);
                     }}
-                    className={`rounded-xl border px-2 py-2.5 text-sm font-medium transition ${type === v ? "border-coral bg-coral/15 text-fg" : "border-line text-fg-2 hover:text-fg"}`}
+                    className="py-2.5 text-sm"
                   >
                     {l}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -266,14 +275,9 @@ export default function ListPlace({
                 <span className={labelCls}>Bedrooms</span>
                 <div className="flex gap-1.5">
                   {[1, 2, 3, 4, 5].map(n => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setBhk(n)}
-                      className={`h-10 flex-1 rounded-xl border text-sm font-medium transition ${bhk === n ? "border-coral bg-coral/15" : "border-line text-fg-2 hover:text-fg"}`}
-                    >
+                    <Chip key={n} on={bhk === n} onClick={() => setBhk(n)} className="h-10 flex-1 font-mono text-sm tabular">
                       {n} BHK
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               </div>
@@ -281,19 +285,19 @@ export default function ListPlace({
 
             <div>
               <Field label="Monthly rent (₹)" error={errors.rent}>
-                <input inputMode="numeric" className={`${input} font-display text-lg`} value={form.rent} onChange={set("rent")} placeholder={stats?.median ? String(stats.median) : "25000"} />
+                <TextInput inputMode="numeric" className="font-mono text-lg" value={form.rent} onChange={set("rent")} placeholder={stats?.median ? String(stats.median) : "25000"} />
               </Field>
               {stats && (
-                <div className="mt-2 rounded-xl bg-white/[0.04] p-3 text-xs leading-relaxed text-fg-2">
+                <div className="mt-2 border-l-[3px] border-ink bg-paper-2 p-3 text-xs leading-relaxed text-ink-2">
                   {stats.n >= 3 && stats.median ? (
                     <>
                       Similar homes within 3 km rent for{" "}
-                      <span className="font-semibold text-fg">
+                      <span className="font-mono font-semibold text-ink">
                         {shortRupees(stats.p25!)} to {shortRupees(stats.p75!)}
                       </span>{" "}
                       (median {rupees(stats.median)}, {stats.n} listings).
                       {pulse?.verdict && rentNum > 0 && (
-                        <span className="mt-1 block font-medium" style={{ color: VERDICT_META[pulse.verdict].color }}>
+                        <span className="mt-1 block font-semibold" style={{ color: VERDICT_META[pulse.verdict].color }}>
                           {pulse.verdict === "great"
                             ? "Priced below the area: expect fast enquiries."
                             : pulse.verdict === "fair"
@@ -311,81 +315,116 @@ export default function ListPlace({
 
             <div className="grid grid-cols-2 gap-3">
               <Field label="Deposit (₹)" error={errors.deposit}>
-                <input inputMode="numeric" className={input} value={form.deposit} onChange={set("deposit")} placeholder={rentNum ? String(rentNum * (type === "FLAT" ? 6 : 2)) : ""} />
+                <TextInput inputMode="numeric" className="font-mono" value={form.deposit} onChange={set("deposit")} placeholder={rentNum ? String(rentNum * (type === "FLAT" ? 6 : 2)) : ""} />
               </Field>
               <Field label="Maintenance (₹/mo)" error={errors.maintenance}>
-                <input inputMode="numeric" className={input} value={form.maintenance} onChange={set("maintenance")} placeholder="0" />
+                <TextInput inputMode="numeric" className="font-mono" value={form.maintenance} onChange={set("maintenance")} placeholder="0" />
               </Field>
               <Field label="Area (sqft)" error={errors.area}>
-                <input inputMode="numeric" className={input} value={form.area} onChange={set("area")} />
+                <TextInput inputMode="numeric" className="font-mono" value={form.area} onChange={set("area")} />
               </Field>
               <Field label="Bathrooms" error={errors.bathrooms}>
-                <input inputMode="numeric" className={input} value={form.bathrooms} onChange={set("bathrooms")} />
+                <TextInput inputMode="numeric" className="font-mono" value={form.bathrooms} onChange={set("bathrooms")} />
               </Field>
               <Field label="Floor" error={errors.floor}>
-                <input inputMode="numeric" className={input} value={form.floor} onChange={set("floor")} placeholder="0 = ground" />
+                <TextInput inputMode="numeric" className="font-mono" value={form.floor} onChange={set("floor")} placeholder="0 = ground" />
               </Field>
               <Field label="Floors in building" error={errors.totalFloors}>
-                <input inputMode="numeric" className={input} value={form.totalFloors} onChange={set("totalFloors")} />
+                <TextInput inputMode="numeric" className="font-mono" value={form.totalFloors} onChange={set("totalFloors")} />
               </Field>
               <Field label="Furnishing">
-                <select className={input} value={form.furnishing} onChange={set("furnishing")}>
+                <select className={fieldClass} value={form.furnishing} onChange={set("furnishing")}>
                   <option value="FURNISHED">Furnished</option>
                   <option value="SEMI_FURNISHED">Semi-furnished</option>
                   <option value="UNFURNISHED">Unfurnished</option>
                 </select>
               </Field>
               <Field label="Available from">
-                <input type="date" className={input} value={form.availableFrom} onChange={set("availableFrom")} />
+                <TextInput type="date" value={form.availableFrom} onChange={set("availableFrom")} />
               </Field>
+            </div>
+
+            <div>
+              <span className={labelCls}>House rules: who is welcome</span>
+              <div className="flex flex-wrap gap-1.5">
+                {ALLOWS.map(([v, l]) => (
+                  <Chip key={v} on={allows.includes(v)} onClick={() => setAllows(list => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]))}>
+                    {l}
+                  </Chip>
+                ))}
+              </div>
+              <p className="mt-1.5 text-[11px] text-ink-3">Pick everything you allow. Renters filter on these.</p>
+            </div>
+
+            {type === "PG" && (
+              <div>
+                <span className={labelCls}>PG is for</span>
+                <div className="flex gap-1.5">
+                  {PG_GENDER.map(([v, l]) => (
+                    <Chip key={v} on={pgGender === v} onClick={() => setPgGender(pgGender === v ? null : v)}>
+                      {l}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <span className={labelCls}>Water source</span>
+              <div className="flex flex-wrap gap-1.5">
+                {WATER.map(([v, l]) => (
+                  <Chip key={v} on={waterSource === v} onClick={() => setWaterSource(waterSource === v ? null : v)}>
+                    {l}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className={labelCls}>Power backup</span>
+              <div className="flex flex-wrap gap-1.5">
+                {POWER.map(([v, l]) => (
+                  <Chip key={v} on={powerBackup === v} onClick={() => setPowerBackup(powerBackup === v ? null : v)}>
+                    {l}
+                  </Chip>
+                ))}
+              </div>
             </div>
 
             <div>
               <span className={labelCls}>Amenities</span>
               <div className="flex flex-wrap gap-1.5">
-                {AMENITIES[type].map(a => {
-                  const on = amenities.includes(a);
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      onClick={() => setAmenities(list => (on ? list.filter(x => x !== a) : [...list, a]))}
-                      className={`rounded-full border px-2.5 py-1 text-xs transition ${on ? "border-fg bg-fg text-ink" : "border-line text-fg-2 hover:text-fg"}`}
-                    >
-                      {a}
-                    </button>
-                  );
-                })}
+                {AMENITIES[type].map(a => (
+                  <Chip key={a} on={amenities.includes(a)} onClick={() => setAmenities(list => (list.includes(a) ? list.filter(x => x !== a) : [...list, a]))}>
+                    {a}
+                  </Chip>
+                ))}
               </div>
             </div>
 
             <Field label="Title" error={errors.title}>
-              <input className={input} value={form.title} onChange={set("title")} placeholder={suggestedTitle} maxLength={200} />
+              <TextInput value={form.title} onChange={set("title")} placeholder={suggestedTitle} maxLength={200} />
             </Field>
             <Field label="Address" error={errors.address}>
-              <input className={input} value={form.address} onChange={set("address")} />
+              <TextInput value={form.address} onChange={set("address")} />
             </Field>
             <Field label="Describe it" error={errors.description}>
-              <textarea className={`${input} min-h-24 resize-y`} value={form.description} onChange={set("description")} maxLength={2000} placeholder="Light, ventilation, who it suits, house rules…" />
+              <TextArea className="min-h-24" value={form.description} onChange={set("description")} maxLength={2000} placeholder="Light, ventilation, who it suits, house rules…" />
             </Field>
             <Field label="Photo links (one per line, up to 10)" error={errors.images}>
-              <textarea className={`${input} min-h-16 resize-y font-mono text-xs`} value={form.images} onChange={set("images")} placeholder="https://…" />
+              <TextArea className="min-h-16 font-mono text-xs" value={form.images} onChange={set("images")} placeholder="https://…" />
             </Field>
-            {errors.form && <p className="text-sm text-high">{errors.form}</p>}
+            {errors.form && <p className="text-sm font-medium text-tomato">{errors.form}</p>}
           </form>
         )}
       </div>
 
       {session && role === "OWNER" && pin && (
-        <footer className="border-t border-line bg-ink/60 p-4">
-          <button
-            onClick={submit}
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-coral py-3 text-sm font-semibold text-white transition hover:bg-coral-deep disabled:opacity-60"
-          >
-            {submitting ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Icon name="check" size={16} />}
+        <footer className="border-t border-rule-strong bg-paper p-4">
+          <Button tone="ink" size="lg" onClick={submit} disabled={submitting} className="w-full">
+            {submitting ? <Spinner size={14} /> : <Icon name="check" size={16} />}
             Publish listing
-          </button>
+          </Button>
         </footer>
       )}
     </aside>

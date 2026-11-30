@@ -1,150 +1,191 @@
 @import "tailwindcss";
 
 /*
- * rents.app — "Live where your life is"
- * Dark glass over a living 3D city. Coral is the brand; anchor colours (sky, violet,
- * lime, teal) belong to the user's places; emerald/amber/rose are rent verdicts only.
+ * rents.app — "City Paper"
+ * A printed city guide, not a glass dashboard. Newsprint paper, ink, hairline rules,
+ * risograph spot colours, hard offset shadows. At night (traffic clock 19:00–06:00)
+ * the whole sheet turns into a navy blueprint via [data-theme="night"].
+ *
+ * Colour roles:  tomato = brand + selection · forest/mustard/tomato = rent verdicts
+ *                cobalt/plum/teal/rust = the user's places (anchors)
  */
 @theme {
-  --color-coral: #f75c5f;
-  --color-coral-deep: #e0464a;
-  --color-coral-soft: rgb(247 92 95 / 0.14);
+  --color-paper: #f3eee4;
+  --color-paper-2: #ebe4d6;
+  --color-card: #fbf8f2;
+  --color-ink: #1b1916;
+  --color-ink-2: #4a453e;
+  --color-ink-3: #857d72;
+  --color-rule: #d6cdbd;
+  --color-rule-strong: #1b1916;
 
-  --color-ink: #0c0b0e;
-  --color-ink-2: #141218;
-  --color-ink-3: #1d1a22;
-  --color-ink-4: #2a2630;
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-tomato: #e2492f;
+  --color-tomato-deep: #c23a22;
+  --color-cobalt: #2b59c3;
+  --color-forest: #1e7a50;
+  --color-mustard: #c98a10;
+  --color-plum: #7a3fa0;
+  --color-teal: #0f8b8d;
+  --color-rust: #b5651d;
 
-  --color-fg: #f4f1ec;
-  --color-fg-2: #bdb7b0;
-  --color-fg-3: #847e78;
+  --color-great: #1e7a50;
+  --color-fair: #c98a10;
+  --color-high: #e2492f;
 
-  --color-great: #34d399;
-  --color-fair: #fbbf24;
-  --color-high: #fb7185;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-brand: var(--font-fraunces), Georgia, serif;
 
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-brand: var(--font-paytone), var(--font-bricolage), sans-serif;
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade: fade 0.3s ease-out both;
+  --animate-ticker: ticker 90s linear infinite;
+}
 
-  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-fade: fade 0.35s ease-out both;
-  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+/* Blueprint: same roles, night inks. Utilities read the variables, so everything flips. */
+[data-theme="night"] {
+  --color-paper: #0e1a2b;
+  --color-paper-2: #13233a;
+  --color-card: #152740;
+  --color-ink: #e6edf7;
+  --color-ink-2: #a9b8cc;
+  --color-ink-3: #6f819a;
+  --color-rule: #24405f;
+  --color-rule-strong: #8fb3dc;
+
+  --color-tomato: #ff6b4a;
+  --color-tomato-deep: #ff8466;
+  --color-cobalt: #6f9bff;
+  --color-forest: #3ccf8e;
+  --color-mustard: #f2c14e;
+  --color-plum: #c79bff;
+  --color-teal: #3fd0d2;
+  --color-rust: #f0a35e;
+
+  --color-great: #3ccf8e;
+  --color-fair: #f2c14e;
+  --color-high: #ff6b4a;
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes ping-slow {
-  0% { transform: scale(1); opacity: 0.55; }
-  80%, 100% { transform: scale(2.4); opacity: 0; }
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 html {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
 }
+html[data-theme="night"] { color-scheme: dark; }
 
 body {
-  background: var(--color-ink);
-  color: var(--color-fg);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  transition: background-color 0.6s ease, color 0.6s ease;
 }
 
-::selection {
-  background: rgb(247 92 95 / 0.35);
+::selection { background: color-mix(in srgb, var(--color-tomato) 30%, transparent); }
+
+/* A faint paper grain so large areas don't read as flat UI. */
+.grain {
+  background-image: radial-gradient(color-mix(in srgb, var(--color-ink) 5%, transparent) 0.6px, transparent 0.7px);
+  background-size: 4px 4px;
 }
 
-/* Frosted panels floating over the map */
-.glass {
-  background: rgb(14 12 17 / 0.88);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
-  border: 1px solid var(--color-line);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 60px -20px rgb(0 0 0 / 0.65);
+/* Hard offset shadow, like a card cut out and laid on the page. */
+.lift { box-shadow: 3px 3px 0 var(--color-ink); }
+.lift-sm { box-shadow: 2px 2px 0 var(--color-ink); }
+.lift-tomato { box-shadow: 3px 3px 0 var(--color-tomato); }
+.press { transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.press:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--color-ink); }
+
+/* Small caps section labels, newspaper kicker style. */
+.kicker {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-.glass-soft {
-  background: rgb(14 12 17 / 0.55);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--color-line);
-}
+.tabular { font-variant-numeric: tabular-nums; }
 
-.tabular {
-  font-variant-numeric: tabular-nums;
+/* Underline-on-hover links in body copy */
+.ink-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--color-rule);
 }
+.ink-link:hover { text-decoration-color: var(--color-tomato); }
 
-/* Thin dark scrollbars inside panels */
 .scroll-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  scrollbar-color: var(--color-rule) transparent;
 }
-.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.14); border-radius: 9px; }
+.scroll-thin::-webkit-scrollbar { width: 7px; height: 7px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--color-rule); border-radius: 0; }
 .scroll-thin::-webkit-scrollbar-track { background: transparent; }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Range inputs (commute minutes) */
+/* Range input: a ruled track with a square ink thumb */
 input[type="range"].range {
   -webkit-appearance: none;
   appearance: none;
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--range-color, var(--color-coral)) var(--range-fill, 50%), rgb(255 255 255 / 0.12) var(--range-fill, 50%));
+  height: 3px;
+  background: linear-gradient(to right, var(--range-color, var(--color-ink)) var(--range-fill, 50%), var(--color-rule) var(--range-fill, 50%));
   outline: none;
 }
 input[type="range"].range::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: #fff;
-  border: 3px solid var(--range-color, var(--color-coral));
+  width: 14px;
+  height: 18px;
+  background: var(--color-card);
+  border: 2px solid var(--color-ink);
+  box-shadow: 2px 2px 0 var(--color-ink);
   cursor: grab;
 }
 input[type="range"].range::-moz-range-thumb {
   width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: #fff;
-  border: 3px solid var(--range-color, var(--color-coral));
+  height: 16px;
+  border-radius: 0;
+  background: var(--color-card);
+  border: 2px solid var(--color-ink);
   cursor: grab;
 }
 
-/* Mapbox chrome, toned down to sit with the glass UI */
+/* Mapbox chrome in paper tones */
 .mapboxgl-ctrl-attrib.mapboxgl-compact,
 .mapboxgl-ctrl-attrib {
-  background: rgb(12 11 14 / 0.55) !important;
-  color: var(--color-fg-3) !important;
+  background: color-mix(in srgb, var(--color-paper) 80%, transparent) !important;
+  color: var(--color-ink-3) !important;
 }
-.mapboxgl-ctrl-attrib a { color: var(--color-fg-2) !important; }
-.mapboxgl-ctrl-logo { opacity: 0.55; }
+.mapboxgl-ctrl-attrib a { color: var(--color-ink-2) !important; }
+.mapboxgl-ctrl-logo { opacity: 0.6; }
 
-.mapboxgl-popup.skyline-pop .mapboxgl-popup-content {
-  background: rgb(14 12 17 / 0.92);
-  color: var(--color-fg);
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
+.mapboxgl-popup.paper-pop .mapboxgl-popup-content {
+  background: var(--color-card);
+  color: var(--color-ink);
+  border: 1.5px solid var(--color-ink);
+  border-radius: 2px;
   padding: 8px 10px;
   font-family: var(--font-sans);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
+  box-shadow: 3px 3px 0 var(--color-ink);
 }
-.mapboxgl-popup.skyline-pop .mapboxgl-popup-tip { display: none; }
+.mapboxgl-popup.paper-pop .mapboxgl-popup-tip { display: none; }
 
-/* Anchor markers live in the DOM so they can be dragged and labelled */
 .anchor-marker { cursor: grab; }
 .anchor-marker:active { cursor: grabbing; }
 

@@ -93,3 +93,20 @@ export function lineSampler(coords: LngLat[]) {
     ];
   };
 }
+
+/** Approximate area in km² (equirectangular around each ring's mean latitude; fine at city scale). */
+export function areaKm2(geom: AreaGeometry): number {
+  const ringArea = (ring: GeoJSON.Position[]) => {
+    if (ring.length < 3) return 0;
+    const lat0 = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+    const kx = 111.32 * Math.cos(rad(lat0));
+    const ky = 110.57;
+    let a = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      a += (ring[j][0] * kx) * (ring[i][1] * ky) - (ring[i][0] * kx) * (ring[j][1] * ky);
+    }
+    return Math.abs(a) / 2;
+  };
+  const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+  return polys.reduce((sum, poly) => sum + ringArea(poly[0]) - poly.slice(1).reduce((h, r) => h + ringArea(r), 0), 0);
+}

@@ -4,7 +4,8 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthShell, authInput, safeCallback } from "@/components/auth-shell";
+import { AuthShell, safeCallback } from "@/components/auth-shell";
+import { Button, Field, Spinner, TextInput } from "@/components/ui/kit";
 import { Icon } from "@/components/ui/icon";
 
 type Intent = "rent" | "INDIVIDUAL" | "BROKER";
@@ -55,19 +56,17 @@ function RegisterForm() {
   };
 
   const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
-    <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-fg-2">{label}</span>
-      <input name={name} required className={authInput} {...props} />
-      {errors[name] && <span className="mt-1 block text-xs text-high">{errors[name]}</span>}
-    </label>
+    <Field label={label} error={errors[name]}>
+      <TextInput name={name} required {...props} />
+    </Field>
   );
 
   return (
     <AuthShell title="Create your account" subtitle="Takes thirty seconds. Your number is only shown to signed-in renters.">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {errors.form && <p className="rounded-xl border border-high/30 bg-high/10 px-3.5 py-2.5 text-sm text-high">{errors.form}</p>}
+        {errors.form && <p className="rounded-[3px] border-[1.5px] border-tomato bg-card px-3 py-2 text-sm font-medium text-tomato">{errors.form}</p>}
 
-        <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white/[0.04] p-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {([
             ["rent", "Find a home", "search"],
             ["INDIVIDUAL", "I'm an owner", "home"],
@@ -78,7 +77,7 @@ function RegisterForm() {
               type="button"
               onClick={() => setIntent(v)}
               aria-pressed={intent === v}
-              className={`flex flex-col items-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-medium transition ${intent === v ? "bg-coral text-white" : "text-fg-2 hover:text-fg"}`}
+              className={`flex flex-col items-center gap-1.5 rounded-[3px] border-[1.5px] px-2 py-2.5 text-xs font-semibold transition-colors ${intent === v ? "border-ink bg-ink text-paper lift-sm" : "border-rule bg-card text-ink-2 hover:border-ink hover:text-ink"}`}
             >
               <Icon name={icon} size={17} />
               {label}
@@ -90,20 +89,16 @@ function RegisterForm() {
         {field("email", "Email", { type: "email", autoComplete: "email", placeholder: "you@example.com" })}
         {field("phone", "Mobile number", { type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "98765 43210" })}
         {field("password", "Password", { type: "password", autoComplete: "new-password", minLength: 8, placeholder: "At least 8 characters" })}
-        {errors.ownerType && <p className="text-xs text-high">{errors.ownerType}</p>}
+        {errors.ownerType && <p className="text-xs font-medium text-tomato">{errors.ownerType}</p>}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-coral py-3 text-sm font-semibold text-white transition hover:bg-coral-deep disabled:opacity-60"
-        >
-          {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+        <Button type="submit" tone="ink" size="lg" disabled={loading} className="mt-2 w-full">
+          {loading && <Spinner size={14} />}
           Create account
-        </button>
+        </Button>
       </form>
-      <p className="mt-6 text-sm text-fg-3">
+      <p className="mt-6 border-t border-rule pt-4 text-sm text-ink-3">
         Already have one?{" "}
-        <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="font-medium text-fg hover:text-coral">
+        <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="font-semibold text-ink ink-link hover:text-tomato">
           Sign in
         </Link>
       </p>

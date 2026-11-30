@@ -17,7 +17,8 @@ export interface Anchor {
 }
 
 export const MAX_ANCHORS = 4;
-export const ANCHOR_COLORS = ["#38bdf8", "#a78bfa", "#a3e635", "#2dd4bf"];
+// Risograph inks for the user's places (tomato is reserved for brand/selection, forest for "great").
+export const ANCHOR_COLORS = ["#2b59c3", "#7a3fa0", "#0f8b8d", "#b5651d"];
 
 export const KIND_META: Record<AnchorKind, { label: string; prompt: string }> = {
   work: { label: "Work", prompt: "Office or workplace" },
@@ -29,7 +30,7 @@ export const KIND_META: Record<AnchorKind, { label: string; prompt: string }> = 
 };
 
 export const MODE_META: Record<TravelMode, { label: string; profile: string; verb: string }> = {
-  drive: { label: "Drive", profile: "mapbox/driving-traffic", verb: "by road, 9 AM traffic" },
+  drive: { label: "Drive", profile: "mapbox/driving-traffic", verb: "by road, in traffic" },
   cycle: { label: "Cycle", profile: "mapbox/cycling", verb: "by cycle" },
   walk: { label: "Walk", profile: "mapbox/walking", verb: "on foot" },
 };
@@ -92,22 +93,29 @@ export function decodeAnchors(raw: string | null): Anchor[] {
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
 
 /**
- * Commutes are judged at rush hour, not at whatever time someone happens to browse:
- * the next weekday at 09:00 Bengaluru time, as "YYYY-MM-DDThh:mm" (local time at origin).
- * Only the driving-traffic profile uses it.
+ * Commutes are judged on a weekday clock, not at whatever time someone happens to browse.
+ * `hour` is the departure time in Bengaluru (default 09:00 rush hour; the time machine moves
+ * it, half hours allowed). Returns the next weekday at that time as "YYYY-MM-DDThh:mm"
+ * (local time at origin), which only the driving-traffic profile uses.
  */
-export function rushHourDepartAt(now = new Date()): string {
+export const DEFAULT_HOUR = 9;
+
+export function departAt(hour = DEFAULT_HOUR, now = new Date()): string {
   const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
   const d = new Date(ist);
-  const pastNine = ist.getHours() >= 9;
-  if (pastNine) d.setDate(d.getDate() + 1);
+  const h = Math.floor(hour);
+  const m = Math.round((hour - h) * 60);
+  if (ist.getHours() * 60 + ist.getMinutes() >= h * 60 + m - 15) d.setDate(d.getDate() + 1);
   while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(h)}:${pad(m)}`;
 }
 
-function departParam(mode: TravelMode): string {
-  return mode === "drive" ? `&depart_at=${rushHourDepartAt()}` : "";
+/** @deprecated kept for callers that only need rush hour */
+export const rushHourDepartAt = (now = new Date()) => departAt(DEFAULT_HOUR, now);
+
+function departParam(mode: TravelMode, hour: number): string {
+  return mode === "drive" ? `&depart_at=${departAt(hour)}` : "";
 }
 
 export interface Contour {
@@ -123,14 +131,14 @@ export function contourSteps(max: number): number[] {
 
 const isoCache = new Map<string, Promise<Contour[]>>();
 
-export function fetchContours(a: Anchor): Promise<Contour[]> {
+export function fetchContours(a: Anchor, hour = DEFAULT_HOUR): Promise<Contour[]> {
   const steps = contourSteps(a.minutes);
-  const key = `${a.mode}:${a.lng.toFixed(4)},${a.lat.toFixed(4)}:${steps.join(",")}${departParam(a.mode)}`;
+  const key = `${a.mode}:${a.lng.toFixed(4)},${a.lat.toFixed(4)}:${steps.join(",")}${departParam(a.mode, hour)}`;
   let p = isoCache.get(key);
   if (!p) {
     const url =
       `https://api.mapbox.com/isochrone/v1/${MODE_META[a.mode].profile}/${a.lng},${a.lat}` +
-      `?contours_minutes=${steps.join(",")}&polygons=true&denoise=1&generalize=25${departParam(a.mode)}&access_token=${TOKEN}`;
+      `?contours_minutes=${steps.join(",")}&polygons=true&denoise=1&generalize=25${departParam(a.mode, hour)}&access_token=${TOKEN}`;
     p = fetch(url)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`isochrone ${r.status}`))))
       .then((fc: GeoJSON.FeatureCollection) =>
@@ -153,13 +161,13 @@ export interface Route {
 
 const routeCache = new Map<string, Promise<Omit<Route, "anchorId">>>();
 
-export function fetchRoute(from: LngLat, a: Anchor): Promise<Route> {
-  const key = `${a.mode}:${from[0].toFixed(5)},${from[1].toFixed(5)}:${a.lng.toFixed(5)},${a.lat.toFixed(5)}${departParam(a.mode)}`;
+export function fetchRoute(from: LngLat, a: Anchor, hour = DEFAULT_HOUR): Promise<Route> {
+  const key = `${a.mode}:${from[0].toFixed(5)},${from[1].toFixed(5)}:${a.lng.toFixed(5)},${a.lat.toFixed(5)}${departParam(a.mode, hour)}`;
   let p = routeCache.get(key);
   if (!p) {
     const url =
       `https://api.mapbox.com/directions/v5/${MODE_META[a.mode].profile}/${from[0]},${from[1]};${a.lng},${a.lat}` +
-      `?geometries=geojson&overview=full${departParam(a.mode)}&access_token=${TOKEN}`;
+      `?geometries=geojson&overview=full${departParam(a.mode, hour)}&access_token=${TOKEN}`;
     p = fetch(url)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`directions ${r.status}`))))
       .then(d => {

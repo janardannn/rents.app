@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const PROPERTY_TYPES = ["PG", "FLAT", "SHARED"] as const;
 const FURNISHING = ["FURNISHED", "SEMI_FURNISHED", "UNFURNISHED"] as const;
+const ALLOWS = ["bachelors", "couples", "non_veg", "pets", "visitors"] as const;
+const PG_GENDER = ["MALE", "FEMALE", "ANY"] as const;
+const WATER = ["CAUVERY", "BOREWELL", "TANKER", "MIXED"] as const;
+const POWER = ["FULL", "PARTIAL", "NONE"] as const;
 const OWNER_TYPES = ["INDIVIDUAL", "BROKER"] as const;
 
 /** "PG,FLAT" -> ["PG", "FLAT"]; every value must be in the enum. */
@@ -37,6 +41,10 @@ export const createListingSchema = z.object({
   longitude: z.number().min(-180).max(180),
   latitude: z.number().min(-90).max(90),
   images: z.array(z.string().url()).max(10).default([]),
+  allows: z.array(z.enum(ALLOWS)).max(5).default([]),
+  pgGender: z.enum(PG_GENDER).optional(),
+  waterSource: z.enum(WATER).optional(),
+  powerBackup: z.enum(POWER).optional(),
 });
 
 const listingFilters = {
@@ -47,6 +55,10 @@ const listingFilters = {
   bedrooms: csvInts,
   minRent: z.coerce.number().int().nonnegative().optional(),
   maxRent: z.coerce.number().int().positive().optional(),
+  /** House rules the listing must allow (all of them). */
+  allows: csvEnum(ALLOWS),
+  /** Water source is any of these. */
+  water: csvEnum(WATER),
   metroWalk: z.coerce.number().int().min(1).max(60).optional(),
 };
 
@@ -86,6 +98,8 @@ export type ListingFilterInput = {
   ownerType: string[];
   furnishing: string[];
   bedrooms: number[];
+  allows: string[];
+  water: string[];
   minRent?: number;
   maxRent?: number;
   metroWalk?: number;

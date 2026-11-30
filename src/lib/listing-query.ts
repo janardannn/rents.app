@@ -3,7 +3,7 @@ import type { ListingFilterInput } from "@/lib/validations/listing";
 /** Columns every listing endpoint returns. Expects `listings l JOIN users u`. */
 export const LISTING_COLUMNS = `
   l."id", l."title", l."rent", l."deposit", l."maintenance", l."propertyType", l."furnishing",
-  l."bedrooms", l."bathrooms", l."area", l."amenities", l."address", l."images",
+  l."bedrooms", l."bathrooms", l."area", l."amenities", l."allows", l."pgGender", l."waterSource", l."powerBackup", l."address", l."images",
   l."availableFrom", l."createdAt",
   l."nearestMetroName", l."nearestMetroWalkTime",
   ST_X(l."location"::geometry) AS longitude,
@@ -47,6 +47,8 @@ export function filterClauses(f: ListingFilterInput, values: unknown[]): string[
     if (plus) parts.push(`l."bedrooms" >= 4`);
     clauses.push(`(${parts.join(" OR ")})`);
   }
+  if (f.allows.length) clauses.push(`l."allows" @> string_to_array(${param(f.allows.join(","))}, ',')`);
+  if (f.water.length) clauses.push(`l."waterSource" = ANY(string_to_array(${param(f.water.join(","))}, ','))`);
   if (f.minRent !== undefined) clauses.push(`l."rent" >= ${param(f.minRent)}`);
   if (f.maxRent !== undefined) clauses.push(`l."rent" <= ${param(f.maxRent)}`);
   if (f.metroWalk !== undefined) clauses.push(`l."nearestMetroWalkTime" <= ${param(f.metroWalk)}`);

@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/icon";
+import { Spinner } from "@/components/ui/kit";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
 const BENGALURU = "77.5946,12.9716";
@@ -140,9 +141,9 @@ export default function PlaceSearch({
   return (
     <div ref={box} className="relative w-full">
       <div
-        className={`flex items-center gap-3 rounded-2xl border border-line-strong bg-ink-2/90 text-fg transition focus-within:border-coral/70 focus-within:ring-4 focus-within:ring-coral/15 ${lg ? "px-5 py-4" : "px-3.5 py-2.5"}`}
+        className={`flex items-center gap-3 rounded-[3px] border-[1.5px] border-ink bg-card text-ink transition-shadow focus-within:lift-sm ${lg ? "px-5 py-4" : "px-3.5 py-2.5"}`}
       >
-        <Icon name="search" size={lg ? 20 : 16} className="shrink-0 text-fg-3" />
+        <Icon name="search" size={lg ? 20 : 16} className="shrink-0 text-ink-3" />
         <input
           value={q}
           autoFocus={autoFocus}
@@ -164,14 +165,14 @@ export default function PlaceSearch({
             }
           }}
           placeholder={placeholder}
-          className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-fg-3 ${lg ? "text-lg" : "text-sm"}`}
+          className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3 ${lg ? "font-display text-lg" : "text-sm"}`}
           aria-label={placeholder}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
         />
-        {busy && <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-fg-3 border-t-coral" />}
+        {busy && <Spinner />}
       </div>
       {showList &&
         pos &&
@@ -181,7 +182,7 @@ export default function PlaceSearch({
             id={listId}
             role="listbox"
             style={pos}
-            className="z-[100] overflow-y-auto rounded-2xl border border-line-strong bg-ink-2 p-1.5 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.8)] scroll-thin animate-fade"
+            className="lift z-[100] overflow-y-auto rounded-[3px] border-[1.5px] border-ink bg-card scroll-thin animate-fade"
           >
             {items.map((s, i) => (
               <li key={s.mapbox_id + i} role="option" aria-selected={i === active}>
@@ -189,12 +190,12 @@ export default function PlaceSearch({
                   type="button"
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(s)}
-                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition ${i === active ? "bg-white/8" : ""}`}
+                  className={`flex w-full items-start gap-3 border-l-[3px] px-3 py-2.5 text-left transition-colors ${i > 0 ? "border-t border-t-rule" : ""} ${i === active ? "border-l-ink bg-paper-2" : "border-l-transparent hover:bg-paper-2"}`}
                 >
-                  <Icon name={s.feature_type === "poi" ? "pin" : "globe"} size={16} className="mt-0.5 shrink-0 text-fg-3" />
+                  <Icon name={s.feature_type === "poi" ? "pin" : "globe"} size={16} className="mt-0.5 shrink-0 text-ink-3" />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium text-fg">{s.name}</span>
-                    {s.place_formatted && <span className="block truncate text-xs text-fg-3">{s.place_formatted}</span>}
+                    <span className="block truncate text-sm font-semibold text-ink">{s.name}</span>
+                    {s.place_formatted && <span className="block truncate text-xs text-ink-3">{s.place_formatted}</span>}
                   </span>
                 </button>
               </li>

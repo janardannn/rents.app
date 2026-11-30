@@ -5,8 +5,8 @@ import type { Anchor, AnchorKind } from "@/lib/anchors";
 import { ANCHOR_COLORS, MAX_ANCHORS } from "@/lib/anchors";
 import type { Filters } from "@/lib/filters";
 import type { ScoredListing } from "@/lib/life-fit";
-import Logo from "@/components/logo";
 import { Icon } from "@/components/ui/icon";
+import { Empty, Kicker, Spinner } from "@/components/ui/kit";
 import { AnchorCard, AnchorEditor } from "./anchor-card";
 import FilterBar from "./filter-bar";
 import ResultCard from "./result-card";
@@ -21,10 +21,8 @@ export interface DockSummary {
 
 const PAGE = 40;
 
+/** The Homes section: the sentence, your places, filters, ranked homes. */
 export default function LifeDock({
-  isDesktop,
-  expanded,
-  onToggleExpanded,
   summary,
   anchors,
   reach,
@@ -40,14 +38,12 @@ export default function LifeDock({
   hasZones,
   results,
   resultsLabel,
+  newIds,
   loading,
   selectedId,
   onSelect,
   onHover,
 }: {
-  isDesktop: boolean;
-  expanded: boolean;
-  onToggleExpanded: () => void;
   summary: DockSummary;
   anchors: Anchor[];
   reach: Record<string, number>;
@@ -63,6 +59,7 @@ export default function LifeDock({
   hasZones: boolean;
   results: ScoredListing[];
   resultsLabel: string;
+  newIds: Set<string>;
   loading: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -70,117 +67,91 @@ export default function LifeDock({
 }) {
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [results.length, filters.sort]);
-
   const nextKind: AnchorKind = anchors.some(a => a.kind === "work") ? (anchors.some(a => a.kind === "gym") ? "family" : "gym") : "work";
-  const toneColor = { neutral: "text-fg", good: "text-fg", warn: "text-fair", busy: "text-fg-2" }[summary.tone];
+  const newCount = results.filter(l => newIds.has(l.id)).length;
 
   return (
-    <section
-      aria-label="Your places and results"
-      className={`glass fixed z-30 flex flex-col overflow-hidden transition-[height] duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)]
-        ${isDesktop ? "bottom-4 left-4 top-4 w-[404px] rounded-[28px]" : `bottom-0 left-0 right-0 rounded-t-[28px] ${expanded ? "h-[84dvh]" : "h-[38dvh]"}`}`}
-    >
-      {!isDesktop && (
-        <button type="button" onClick={onToggleExpanded} aria-label={expanded ? "Collapse panel" : "Expand panel"} className="flex justify-center pb-1 pt-2.5">
-          <span className="h-1.5 w-11 rounded-full bg-white/25" />
-        </button>
-      )}
-
-      <div className="flex-1 overflow-y-auto scroll-thin">
-        {/* Header: the interface says what it found, in a sentence */}
-        <div className="px-5 pb-4 pt-4 md:pt-5">
-          {isDesktop && (
-            <div className="mb-5">
-              <Logo size={26} />
-            </div>
-          )}
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-coral">{summary.eyebrow}</p>
-          <h2 className={`mt-1.5 font-display text-[26px] font-semibold leading-[1.08] tracking-[-0.02em] ${toneColor}`}>
-            {summary.tone === "busy" && <span className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-coral align-middle" />}
-            {summary.title}
-          </h2>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-fg-2">{summary.body}</p>
+    <div className="pb-8">
+      <header className="px-5 pb-3 pt-5">
+        <div className="flex items-center justify-between">
+          <Kicker color={summary.tone === "warn" ? "var(--color-mustard)" : undefined}>{summary.eyebrow}</Kicker>
+          {newCount > 0 && <span className="border-[1.5px] border-ink bg-tomato px-1.5 font-mono text-[10px] font-bold text-white">{newCount} NEW SINCE LAST VISIT</span>}
         </div>
+        <h2 className="mt-1 font-display text-[30px] font-semibold leading-[1.02] tracking-[-0.02em]">
+          {summary.tone === "busy" && <Spinner size={18} />} {summary.title}
+        </h2>
+        <p className="mt-2 border-t border-rule pt-2 text-[13.5px] leading-relaxed text-ink-2">{summary.body}</p>
+      </header>
 
-        {/* Places */}
-        <div className="space-y-2 px-4">
-          {anchors.map((a, i) => (
-            <AnchorCard
-              key={a.id}
-              anchor={a}
-              color={ANCHOR_COLORS[i % ANCHOR_COLORS.length]}
-              reachable={hasZones ? reach[a.id] ?? 0 : null}
-              onChange={patch => onAnchorChange(a.id, patch)}
-              onRemove={() => onAnchorRemove(a.id)}
+      <section className="px-5">
+        <div className="flex items-baseline justify-between border-b-2 border-ink pb-1">
+          <span className="kicker text-ink">Your places</span>
+          <span className="font-mono text-[10.5px] text-ink-3">{anchors.length}/{MAX_ANCHORS}</span>
+        </div>
+        {anchors.map((a, i) => (
+          <AnchorCard
+            key={a.id}
+            anchor={a}
+            index={i}
+            color={ANCHOR_COLORS[i % ANCHOR_COLORS.length]}
+            reachable={hasZones ? reach[a.id] ?? 0 : null}
+            onChange={patch => onAnchorChange(a.id, patch)}
+            onRemove={() => onAnchorRemove(a.id)}
+          />
+        ))}
+        {adding || anchors.length === 0 ? (
+          <AnchorEditor defaultKind={nextKind} onPlace={onAddPlace} onPickOnMap={onPickOnMap} onCancel={onCancelAdding} canCancel={anchors.length > 0} />
+        ) : (
+          anchors.length < MAX_ANCHORS && (
+            <button type="button" onClick={onStartAdding} className="flex w-full items-center gap-2 py-3 text-left text-sm font-semibold text-ink-2 hover:text-ink">
+              <span className="grid h-8 w-8 place-items-center rounded-full border-[1.5px] border-dashed border-ink">
+                <Icon name="plus" size={15} />
+              </span>
+              Add another place in your life
+            </button>
+          )
+        )}
+      </section>
+
+      <FilterBar filters={filters} onChange={onFilters} hasAnchors={hasZones} />
+
+      <div className="flex items-center justify-between px-5 pb-1 pt-3">
+        <span className="kicker text-ink-3">{resultsLabel}</span>
+        {loading && <Spinner size={13} />}
+      </div>
+      {results.length === 0 && !loading ? (
+        <div className="px-5 pt-2">
+          <Empty
+            title="Nothing here yet"
+            body={hasZones ? "Allow longer trips, loosen a filter, or switch off “only my zone”." : "Pan the map or loosen a filter."}
+          />
+        </div>
+      ) : (
+        <div className="border-t border-rule">
+          {results.slice(0, shown).map(l => (
+            <ResultCard
+              key={l.id}
+              l={l}
+              anchors={anchors}
+              selected={l.id === selectedId}
+              isNew={newIds.has(l.id)}
+              onSelect={() => onSelect(l.id)}
+              onHover={on => onHover(on ? l.id : null)}
             />
           ))}
-          {adding || anchors.length === 0 ? (
-            <AnchorEditor
-              defaultKind={nextKind}
-              onPlace={onAddPlace}
-              onPickOnMap={onPickOnMap}
-              onCancel={onCancelAdding}
-              canCancel={anchors.length > 0}
-            />
-          ) : (
-            anchors.length < MAX_ANCHORS && (
+          {results.length > shown && (
+            <div className="px-5 pt-3">
               <button
                 type="button"
-                onClick={onStartAdding}
-                className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-line-strong px-4 py-3 text-left text-sm text-fg-2 transition hover:border-coral/60 hover:text-fg"
+                onClick={() => setShown(s => s + PAGE)}
+                className="press lift-sm w-full border-[1.5px] border-ink bg-card py-2 text-xs font-semibold hover:bg-paper-2"
               >
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-white/5">
-                  <Icon name="plus" size={17} />
-                </span>
-                Add another place in your life
+                Show {Math.min(PAGE, results.length - shown)} more
               </button>
-            )
-          )}
-        </div>
-
-        {/* Filters + results */}
-        <FilterBar filters={filters} onChange={onFilters} hasAnchors={hasZones} />
-
-        <div className="px-2 pb-6 pt-2">
-          <div className="flex items-center justify-between px-2.5 py-2 text-xs text-fg-3">
-            <span>{resultsLabel}</span>
-            {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/15 border-t-coral" />}
-          </div>
-          {results.length === 0 && !loading ? (
-            <div className="px-6 py-10 text-center">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/5 text-fg-3">
-                <Icon name="search" size={22} />
-              </div>
-              <p className="mt-3 text-sm font-medium text-fg-2">Nothing here yet</p>
-              <p className="mt-1 text-xs text-fg-3">
-                {hasZones ? "Allow longer trips, loosen a filter, or turn off “only my zone”." : "Pan the map or loosen a filter."}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {results.slice(0, shown).map(l => (
-                <ResultCard
-                  key={l.id}
-                  l={l}
-                  anchors={anchors}
-                  selected={l.id === selectedId}
-                  onSelect={() => onSelect(l.id)}
-                  onHover={on => onHover(on ? l.id : null)}
-                />
-              ))}
-              {results.length > shown && (
-                <button
-                  type="button"
-                  onClick={() => setShown(s => s + PAGE)}
-                  className="mx-auto mt-2 block rounded-full border border-line px-4 py-2 text-xs font-medium text-fg-2 hover:text-fg"
-                >
-                  Show {Math.min(PAGE, results.length - shown)} more
-                </button>
-              )}
             </div>
           )}
         </div>
-      </div>
-    </section>
+      )}
+    </div>
   );
 }
