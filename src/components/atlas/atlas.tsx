@@ -352,9 +352,17 @@ export default function Atlas() {
 
   // ---------- actions ----------
   const articleOpen = !!selectedId || listing;
-  const padding = isDesktop
-    ? { top: 50, bottom: section === "homes" ? 150 : 50, left: 50, right: articleOpen ? 510 : 80 }
-    : { top: 60, bottom: Math.round(window.innerHeight * 0.42), left: 30, right: 30 };
+  const padding = intro && isDesktop
+    ? { top: 0, bottom: 0, left: Math.round(window.innerWidth * 0.58), right: 0 } // front page covers the left 58%
+    : isDesktop
+      ? { top: 50, bottom: section === "homes" ? 150 : 50, left: 50, right: articleOpen ? 510 : 80 }
+      : { top: 60, bottom: Math.round(window.innerHeight * 0.42), left: 30, right: 30 };
+
+  // Centre the spinning globe in the strip the front page leaves visible.
+  useEffect(() => {
+    if (boot.intro && isDesktop) setCamera({ kind: "fly", center: [78, 18], zoom: 2.2, duration: 0, t: Date.now() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const addAnchor = useCallback(
     (kind: AnchorKind, p: { name: string; lng: number; lat: number }) => {
